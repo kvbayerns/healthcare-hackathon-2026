@@ -1,6 +1,15 @@
-# InstHealthCom - App for emergency- or crisis-situations (Kassenärztliche Vereinigung Bayern)
+# Challenge #2: InstHealthCom - App for emergency- or crisis-situations
 
-Private repository for the hackathon challenge **InstHealthCom - App for emergency- or crisis-situations (Kassenärztliche Vereinigung Bayern)**.
+**Challenge owner:** [Kassenärztliche Vereinigung Bayern](https://www.kvb.de/)
+**Event:** [Healthcare Hackathon Bayern München](https://www.bayern-innovativ.de/events-termine/detail/events-termine/healthcare-hackathon-bayern-hacken-bis-der-arzt-kommt-november2026), 26-28 November 2026, Microsoft Deutschland GmbH, Munich
+
+![Challenge #2](docs/challenge.png)
+
+## Challenge description
+
+In situations of natural, medical or political crises, we - the associations of statutory health care professionals in Germany - need to reach our members (the ambulatory health care professionals) very quickly in order to attain vital data or transmit important information. A smartphone-app could ensure a communication channel, even if the doctor's office has been hit by a flood and all computers are down. A survey function would provide for the possibility of collecting ad hoc data needed in crisis situations (e.g. medical products / materials needed, devices / resources available, etc.).
+
+**Topics:** #ad hoc information #diverse crises #bilateral #target audience #intuitive interface
 
 ## Project summary
 
