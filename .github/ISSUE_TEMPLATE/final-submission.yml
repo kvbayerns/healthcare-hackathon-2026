@@ -1,0 +1,21 @@
+name: Final submission
+description: Submit your team's final version. Any challenge team member can submit this once.
+title: "Final submission"
+labels: ["final-submission"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The final submission is the state of the `main` branch at the deadline, including the slides in `/presentation/`.
+        Please open this issue only once per team, after your final push to `main`.
+  - type: checkboxes
+    id: confirmation
+    attributes:
+      label: Confirmation
+      options:
+        - label: "`main` contains our final code."
+          required: true
+        - label: "Our presentation or demo slides are in `/presentation/` on `main`."
+          required: true
+        - label: "The README describes our solution, how to run it, and links to our demo."
+          required: true
