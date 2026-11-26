@@ -29,7 +29,7 @@ Open **Issues > New issue > Request Azure Services** ([open the request form](ht
 
 Submit **2-4 hours before** resources are needed and **no later than Friday, 27 November 2026 at 12:00 noon (Europe/Berlin / CET)**, including Saturday needs. Provisioning depends on availability and quota. Never post credentials, patient data or confidential information.
 
-See the [GitHub Projects guide](https://github.com/hackathon-white-fish-26/hackathon-info#use-github-projects-to-organize-your-work), [challenge-owner team instructions](https://github.com/hackathon-white-fish-26/hackathon-info#challenge-owners-add-and-remove-participants) and [Microsoft coaches](https://github.com/hackathon-white-fish-26/hackathon-info#your-microsoft-coaches).
+For participant assignment changes, contact the hackathon organizers. See the [GitHub Projects guide](https://github.com/hackathon-white-fish-26/hackathon-info#use-github-projects-to-organize-your-work) and [Microsoft coaches](https://github.com/hackathon-white-fish-26/hackathon-info#your-microsoft-coaches).
 
 ## Final submission
 
