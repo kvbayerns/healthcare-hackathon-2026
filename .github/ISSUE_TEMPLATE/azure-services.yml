@@ -1,0 +1,54 @@
+name: Request Azure Services
+description: Request Azure or Foundry resources for your challenge team.
+title: "[Azure request] "
+assignees: ["ishasalania"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Request resources **2-4 hours before** they are needed and **no later than Friday, 27 November 2026 at 12:00 noon (Europe/Berlin / CET)**, including Saturday needs.
+        Isha Salania coordinates requests. Track questions and provisioning here; availability is not guaranteed.
+        Never include credentials, tokens, patient data or other confidential information. Access details will be shared separately.
+  - type: textarea
+    id: services
+    attributes:
+      label: Services and intended use
+      description: List the Azure services or Foundry models you need and what your prototype will use them for.
+      placeholder: "Example: Azure AI Search for a prototype searching synthetic documents."
+    validations:
+      required: true
+  - type: textarea
+    id: capacity
+    attributes:
+      label: Capacity and configuration
+      description: Include model/version, deployment type, expected users, storage, compute or model quota. If unsure, describe the workload and ask for advice.
+    validations:
+      required: true
+  - type: input
+    id: region
+    attributes:
+      label: Preferred region
+      description: State any region requirement; availability and quotas will be checked.
+      placeholder: "Germany West Central, or no preference"
+  - type: input
+    id: needed-by
+    attributes:
+      label: Needed by
+      description: Provide the date and time in Europe/Berlin. Submit 2-4 hours ahead and by the Friday noon cutoff above.
+      placeholder: "27 November 2026, 15:00 CET"
+    validations:
+      required: true
+  - type: input
+    id: access
+    attributes:
+      label: GitHub usernames needing access
+      description: Include a team contact and the usernames that need access. Do not include passwords or keys.
+    validations:
+      required: true
+  - type: checkboxes
+    id: confirmation
+    attributes:
+      label: Request confirmation
+      options:
+        - label: "This request contains no credentials, patient data or confidential information."
+          required: true

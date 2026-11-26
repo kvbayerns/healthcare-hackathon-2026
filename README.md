@@ -23,6 +23,14 @@ _Describe how to set up and run your solution._
 
 _Link to your demo video (YouTube, OneDrive, etc.). Plain git rejects files over 100 MB, so link large videos instead of committing them._
 
+## Request Azure Services
+
+Open **Issues > New issue > Request Azure Services** ([open the request form](https://github.com/hackathon-white-fish-26/challenge-02-kv-bayern/issues/new?template=azure-services.yml)). Describe your services/models, purpose, capacity, preferred region, GitHub usernames needing access and when you need them. Requests are automatically assigned to **[ishasalania](https://github.com/ishasalania)**; follow updates in the issue.
+
+Submit **2-4 hours before** resources are needed and **no later than Friday, 27 November 2026 at 12:00 noon (Europe/Berlin / CET)**, including Saturday needs. Provisioning depends on availability and quota. Never post credentials, patient data or confidential information.
+
+See the [GitHub Projects guide](https://github.com/hackathon-white-fish-26/hackathon-info#use-github-projects-to-organize-your-work), [challenge-owner team instructions](https://github.com/hackathon-white-fish-26/hackathon-info#challenge-owners-add-and-remove-participants) and [Microsoft coaches](https://github.com/hackathon-white-fish-26/hackathon-info#your-microsoft-coaches).
+
 ## Final submission
 
 1. Push your final code and slides to the `main` branch. Put your presentation or demo slides in [`/presentation/`](presentation/).
