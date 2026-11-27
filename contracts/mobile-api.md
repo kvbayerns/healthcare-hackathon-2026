@@ -1,6 +1,6 @@
 # API-Vertrag: Mobile-App ↔ Status-Backend
 
-Stand: 27.11.2026, 11:45. Änderungen erst hier abstimmen, dann in App und
+Stand: 27.11.2026, 11:45; KVB-Endpunkte ergänzt 27.11.2026 nachmittags. Änderungen erst hier abstimmen, dann in App und
 Backend umsetzen. App: Seong/Leon. Backend + KVB-Dashboard: anderes Team.
 
 ## Grundregeln
@@ -68,10 +68,77 @@ Nur Nachrichten, die die KVB an **diese** Praxis (oder an alle) geschickt hat.
 
 Erfolg `200`/`201`/`204`. Eine Antwort pro Praxis; alle Geräte der Praxis sehen sie.
 
-### Vorschlag fürs Dashboard (Sache des Backend-Teams)
+### KVB-Dashboard → Backend (umgesetzt, Stand 27.11.2026)
 
-- `POST /api/kvb/messages`: Nachricht/Abfrage an alle oder an ausgewählte Praxen
-- `GET /api/kvb/messages/{id}/answers`: Antworten und wer **nicht** geantwortet hat
+Implementiert in `KvbMessageResource.java`, getestet in `MessageApiTest.java`.
+
+#### POST /api/kvb/messages  ← nur Dashboard
+
+```json
+{
+  "type": "SURVEY",
+  "title": "Können Sie arbeiten?",
+  "body": "Hochwasser im Raum Regensburg.",
+  "options": ["Geöffnet", "Eingeschränkt", "Geschlossen"],
+  "recipients": ["Praxis Dr. Huber", "Praxis Regensburg · 0042"],
+  "target": { "lat": 49.0134, "lon": 12.1016, "radiusKm": 3.5, "label": "Hochwasser – Regensburg" }
+}
+```
+
+- `type`: `INFO` (keine `options`) oder `SURVEY` (2–6 verschiedene `options`, je ≤ 60 Zeichen).
+- `recipients` weglassen = **an alle Praxen**. Sonst 1–20 000 Praxisnamen; die Liste
+  wird beim Senden **eingefroren** (spätere Änderungen am Gebiet ändern sie nicht).
+- `target` (optional): wie das Dashboard die Empfänger gewählt hat (Mittelpunkt + Radius
+  in km). Nur zur Nachvollziehbarkeit; maßgeblich ist `recipients`.
+- Grenzen: `title` ≤ 120, `body` ≤ 2000 Zeichen. Fehler → `400`.
+- Antwort `201` mit `id`, `sentAt`, `recipients` (Anzahl, `null` = alle), `answered`.
+
+#### GET /api/kvb/messages  ← nur Dashboard
+
+Alle gesendeten Nachrichten, neueste zuerst, je mit Anzahl Antworten.
+
+#### GET /api/kvb/messages/{id}/answers  ← nur Dashboard
+
+```json
+{
+  "id": "7", "recipients": 2, "answered": 1,
+  "counts": { "Geöffnet": 0, "Eingeschränkt": 1, "Geschlossen": 0 },
+  "answers": [ { "practiceName": "Praxis Dr. Huber", "answer": "Eingeschränkt", "answeredAt": "2026-11-27T12:41:03Z" } ],
+  "pending": ["Praxis Regensburg · 0042"]
+}
+```
+
+`pending` = wer **nicht** geantwortet hat; `null` bei Nachrichten an alle (dort gibt es
+keine feste Grundgesamtheit). Keine Antwort ist nie „geschlossen“.
+
+#### Ergänzungen an bestehenden Endpunkten
+
+- `POST /api/status`: `status` muss `OPERATIONAL`, `LIMITED` oder `CLOSED` sein, sonst `400`.
+  `practiceName` ≤ 200, `message` ≤ 255 Zeichen.
+- `GET /api/status?since=2026-11-27T10:15:00Z`: nur neuere Meldungen (für Polling).
+- `POST /api/practice/messages/{id}/answers`: `answer` muss eine der `options` sein,
+  sonst `400`. Fremde oder unbekannte Nachricht → `404`. `201` bei erster Antwort,
+  `200` beim Ändern (eine Antwort pro Praxis).
+- Header `X-Practice-Name` fehlt oder ist kein gültiges URL-Encoding → `400`.
+
+#### So zeigt das Dashboard die Status an
+
+| App sendet | Dashboard-Karte |
+|---|---|
+| `OPERATIONAL` / Antwort „Geöffnet“ | verfügbar (grün) |
+| `LIMITED` / „Eingeschränkt“ | verfügbar, als **eingeschränkt** markiert |
+| `CLOSED` / „Geschlossen“ | nicht verfügbar (rot) |
+| keine Meldung | unbekannt (grau), nie „geöffnet“ |
+
+Eine neue `CLOSED`- oder `LIMITED`-Meldung erscheint im Dashboard als **Lagevorschlag**
+(„Praxis X meldet eine Störung“). Eine Lage entsteht erst, wenn die KVB bestätigt.
+
+#### Demo-Verknüpfung (bis das KVB-Register angebunden ist)
+
+Die Karte nutzt echte Standorte aus OpenStreetMap, aber fiktive Namen. Damit die
+Demo-Praxis der App auf der Karte erscheint, ordnet das Dashboard **„Praxis Dr. Huber“**
+einem Standort in Regensburg zu (`DEMO_LINKS` in `api.js`). Weitere App-Praxen dort
+eintragen. Später kommt der Standort aus dem Register.
 
 ## Offene Punkte
 

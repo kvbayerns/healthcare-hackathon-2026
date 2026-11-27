@@ -53,6 +53,7 @@ const now = () => new Date().toTimeString().slice(0, 5);
 const incidents = () => state.incidents || (state.incidents = []);
 const feed = () => state.ccFeed || (state.ccFeed = []);
 const ui = { layers: { points: true, heat: false, regions: true }, sat: false, d3: false, spec: 'all', show: [true, true, true], sel: null, draft: null, feedOpen: true };
+// text is plain text (escaped when rendered); col must be a trusted colour constant.
 function log(text, col = '#0646a7') { feed().unshift({ t: now(), text, col }); state.ccFeed = feed().slice(0, 40); }
 
 let docIndex = null, docCount = -1;
@@ -80,7 +81,7 @@ function campaign(kind, inc, offices, extra = {}) {
   if (kind === 'capacity') state.surveys.unshift({ id, title: `${place}: ${T('Extra patients', 'Zusätzliche Patienten')}`, question: T('Can you take additional patients from the affected area?', 'Können Sie zusätzliche Patienten aus dem betroffenen Gebiet aufnehmen?'), scope: 'all', specialty: 'all', targets: ids, responses: {}, time: 'Now', incident: inc && inc.id, kind: 'capacity' });
   if (kind === 'survey') state.surveys.unshift({ id, title: `${place}: ${T('Survey', 'Umfrage')}`, question: extra.question, scope: 'all', specialty: 'all', targets: ids, responses: {}, time: 'Now', incident: inc && inc.id });
   if (kind === 'message') state.messages.push({ id, title: extra.title, body: extra.body, scope: 'all', specialty: 'all', targets: ids, read: 0, incident: inc && inc.id });
-  log(`${{ request: T('Status request', 'Statusabfrage'), capacity: T('Capacity request', 'Kapazitätsabfrage'), survey: T('Survey', 'Umfrage'), message: T('Alert', 'Meldung') }[kind]} → ${fmt(ids.length)} ${T('doctors', 'Ärzte')} · ${esc(place)}`);
+  log(`${{ request: T('Status request', 'Statusabfrage'), capacity: T('Capacity request', 'Kapazitätsabfrage'), survey: T('Survey', 'Umfrage'), message: T('Alert', 'Meldung') }[kind]} → ${fmt(ids.length)} ${T('doctors', 'Ärzte')} · ${place}`);
   save(); notify(T('Sent (simulation). Replies are arriving live.', 'Gesendet (Simulation). Antworten treffen live ein.'));
   stream(kind, id); refresh(); wave(inc);
 }
@@ -95,7 +96,7 @@ function stream(kind, id) {
     else {
       // ~12-20% never answer: non-response must stay visible, never become "unavailable".
       const open = c.targets.filter(t => !c.responses[t]), take = Math.min(batch, open.length - Math.ceil(total * (kind === 'request' ? .12 : .2)));
-      if (take <= 0) { clearInterval(streams[id]); delete seen[id]; log(`${esc(c.title)}: ${T('reply window closed', 'Antwortphase beendet')}`, '#536078'); return; }
+      if (take <= 0) { clearInterval(streams[id]); delete seen[id]; log(`${c.title}: ${T('reply window closed', 'Antwortphase beendet')}`, '#536078'); return; }
       const rand = rng(id + open.length), reported = seen[id] || (seen[id] = new Set()), before = reported.size, fresh = [];
       for (const t of open.slice(0, take)) {
         const d = doctorById(t), o = officeById(d.office), s = effective(o), r = rand();
@@ -115,7 +116,7 @@ function simulateImpact(inc) {
   hit.forEach(o => reportOffice(o, 'unavailable'));
   state.newReports += hit.length; state.updated = now();
   state.history.push(pct(aggregate(allOffices()).available, allOffices().length));
-  log(`${esc(inc.name)}: ${fmt(hit.length)} ${T('practices reported unavailable', 'Praxen melden Ausfall')}`, '#d94246');
+  log(`${inc.name}: ${fmt(hit.length)} ${T('practices reported unavailable', 'Praxen melden Ausfall')}`, '#d94246');
   save(); refresh();
 }
 
@@ -336,7 +337,7 @@ function campRow(kind, r) {
     <div class="cc-camp-l">${parts.map(p => `<span><i class="dot" style="background:${p[1]}"></i>${fmt(p[0])} ${p[2]}</span>`).join('')}<span class="muted">${fmt(total - n)} ${T('pending', 'offen')}</span></div></div>`;
 }
 const legend = () => `${STATUS.map((s, i) => `<span><i class="dot" style="background:${SCOL[i]}"></i>${label(s)}</span>`).join('')}<span class="muted" title="${T('Cluster colour: green → red = rising share of unavailable practices', 'Clusterfarbe: grün → rot = steigender Anteil nicht verfügbarer Praxen')}">${T('Clusters ⓘ', 'Cluster ⓘ')}</span>`;
-const feedHtml = () => `<button class="cc-feed-h" data-cc="feed" aria-expanded="${ui.feedOpen}"><span class="cc-livedot">${T('Live activity', 'Live-Aktivität')}</span><span>${ui.feedOpen ? '▾' : '▴'}</span></button>${ui.feedOpen ? `<ol>${feed().slice(0, 7).map(f => `<li><i class="dot" style="background:${f.col}"></i><span class="grow">${f.text}</span><span class="tiny muted">${f.t}</span></li>`).join('') || `<li class="muted">${T('Waiting for events…', 'Warte auf Ereignisse…')}</li>`}</ol>` : ''}`;
+const feedHtml = () => `<button class="cc-feed-h" data-cc="feed" aria-expanded="${ui.feedOpen}"><span class="cc-livedot">${T('Live activity', 'Live-Aktivität')}</span><span>${ui.feedOpen ? '▾' : '▴'}</span></button>${ui.feedOpen ? `<ol>${feed().slice(0, 7).map(f => `<li><i class="dot" style="background:${f.col}"></i><span class="grow">${esc(f.text)}</span><span class="tiny muted">${f.t}</span></li>`).join('') || `<li class="muted">${T('Waiting for events…', 'Warte auf Ereignisse…')}</li>`}</ol>` : ''}`;
 
 function refresh() {
   if (!page || state.page !== 'live') return;
@@ -393,7 +394,7 @@ document.addEventListener('click', e => {
     activate: () => {
       const d = ui.draft, i = { id: Date.now(), type: d.type, lon: d.lon, lat: d.lat, r: d.r, name: (d.name || '').trim() || `${typeName(d.type)} – ${nearestCity(d.lon, d.lat)}`, time: now(), active: true };
       incidents().push(i); ui.draft = null; ui.sel = i.id; ui.grow = { id: i.id, k: 0 };
-      animate(1100, p => { ui.grow.k = ease(p); refreshIncidents(); }, () => { ui.grow = null; refreshIncidents(); }); log(`${T('Incident activated', 'Lage aktiviert')}: ${esc(i.name)}`, TYPES[i.type][0]); save();
+      animate(1100, p => { ui.grow.k = ease(p); refreshIncidents(); }, () => { ui.grow = null; refreshIncidents(); }); log(`${T('Incident activated', 'Lage aktiviert')}: ${i.name}`, TYPES[i.type][0]); save();
       map?.flyTo({ center: [i.lon, i.lat], zoom: Math.max(7, 11 - Math.log2(i.r / 3)) });
     },
     select: () => { ui.draft = null; ui.sel = id; const i = incidents().find(x => x.id === id); if (i && map) map.flyTo({ center: [i.lon, i.lat], zoom: Math.max(7, 11 - Math.log2(i.r / 3)) }); },
@@ -402,7 +403,7 @@ document.addEventListener('click', e => {
     alert: () => alertModal(inc),
     survey: () => surveyModal(inc),
     impact: () => simulateImpact(inc),
-    resolve: () => { if (confirm(T('Resolve this incident?', 'Diese Lage beenden?'))) { inc.active = false; log(`${T('Incident resolved', 'Lage beendet')}: ${esc(inc.name)}`, '#24952b'); save(); } },
+    resolve: () => { if (confirm(T('Resolve this incident?', 'Diese Lage beenden?'))) { inc.active = false; log(`${T('Incident resolved', 'Lage beendet')}: ${inc.name}`, '#24952b'); save(); } },
     fly: () => { const o = officeById(id); const g = officeGeo(o); map.flyTo({ center: g, zoom: 13 }); map.once('moveend', () => practicePopup(id, g)); },
     askPractice: () => { const o = officeById(id); popup?.remove(); campaign('request', null, [o], { place: o.name }); },
   }[b.dataset.cc];
