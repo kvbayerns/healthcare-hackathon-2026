@@ -46,9 +46,13 @@ StatusSender? _statusSender() {
   return HttpStatusSender(baseUrl: Uri.parse(_apiBaseUrl));
 }
 
-/// Ohne Backend: Demo-Nachrichten (Abfrage kommt nach 15 Sekunden).
+/// Nachrichten vom Backend erst, wenn es die Endpunkte gibt:
+/// `--dart-define=MESSAGES_FROM_BACKEND=true`. Sonst Demo-Nachrichten
+/// (Abfrage kommt nach 15 Sekunden).
+const _messagesFromBackend = bool.fromEnvironment('MESSAGES_FROM_BACKEND');
+
 MessageInbox _messageInbox() {
-  if (_apiBaseUrl.isEmpty) {
+  if (_apiBaseUrl.isEmpty || !_messagesFromBackend) {
     return MockMessageInbox();
   }
   return HttpMessageInbox(baseUrl: Uri.parse(_apiBaseUrl));

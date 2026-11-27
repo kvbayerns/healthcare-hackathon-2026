@@ -1,9 +1,10 @@
 import '../../core/auth/auth_service.dart';
 
-/// Die beiden Status, die in der App gemeldet werden können.
+/// Die drei Status einer Praxis. Werte wie im Backend (`PracticeStatus.status`).
 enum StatusKind {
-  ok('OK', 'OK'),
-  problem('PROBLEM', 'Problem');
+  open('OPERATIONAL', 'Geöffnet'),
+  limited('LIMITED', 'Eingeschränkt'),
+  closed('CLOSED', 'Geschlossen');
 
   const StatusKind(this.wire, this.label);
 

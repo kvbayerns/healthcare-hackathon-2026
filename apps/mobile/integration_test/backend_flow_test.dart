@@ -4,7 +4,9 @@
 //
 //   flutter test integration_test/backend_flow_test.dart \
 //     -d <simulator-id> \
-//     --dart-define=AUTH_BASE_URL=http://localhost:8080/
+//     --dart-define=API_BASE_URL=http://localhost:8080/
+//
+// Login läuft noch über den Demo-Account (Backend hat keine Anmeldung).
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -27,16 +29,15 @@ void main() {
     await tester.enterText(find.byType(TextFormField).at(1), 'admin');
     await tester.tap(find.widgetWithText(FilledButton, 'Anmelden'));
 
-    // Login geht über echtes HTTP gegen Quarkus.
     await _waitFor(
       tester,
-      find.widgetWithText(FilledButton, 'Problem'),
+      find.widgetWithText(FilledButton, 'Geschlossen'),
       timeout: const Duration(seconds: 20),
     );
 
     final before = await _reportCount();
-    await tester.tap(find.widgetWithText(FilledButton, 'OK'));
-    await _waitFor(tester, find.text('OK wurde gemeldet.'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Geöffnet'));
+    await _waitFor(tester, find.text('Geöffnet wurde gemeldet.'));
 
     final after = await _reportCount();
     expect(after, before + 1, reason: 'Backend muss die Meldung erhalten haben');
@@ -58,17 +59,6 @@ Future<void> _waitFor(
 }
 
 Future<int> _reportCount() async {
-  final base = Uri.parse(_backend);
-  final login = await http.post(
-    base.resolve('auth/login'),
-    headers: {'Content-Type': 'application/json'},
-    body: jsonEncode({'username': 'admin', 'password': 'admin'}),
-  );
-  final token = (jsonDecode(login.body) as Map<String, dynamic>)['accessToken'];
-
-  final response = await http.get(
-    base.resolve('statuses?limit=100'),
-    headers: {'Authorization': 'Bearer $token'},
-  );
+  final response = await http.get(Uri.parse(_backend).resolve('api/status'));
   return (jsonDecode(response.body) as List<dynamic>).length;
 }
