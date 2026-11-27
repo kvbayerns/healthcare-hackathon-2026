@@ -25,6 +25,11 @@ In situations of natural, medical or political crises, we - the associations of 
 
 ## Run the dashboard on your laptop
 
+> **Demo database reset:** Every backend start recreates the managed tables and
+> deletes dashboard and mobile demo data, including messages and answers. This
+> also applies to PostgreSQL. Use a dedicated demo database, never a shared or
+> production database.
+
 You need **Java 21 or newer** ([Temurin 21](https://adoptium.net); on macOS
 `brew install --cask temurin@21`). No Docker, no database, no Azure.
 

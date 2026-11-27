@@ -1,0 +1,151 @@
+{
+  "schemaVersion": 1,
+  "ok": false,
+  "command": "finalize",
+  "status": "fail",
+  "type": "architecture",
+  "quality": "showcase",
+  "specification": {
+    "path": "/Users/iffi/Develop/HealthcareHackathon_2026/challenge-02-kv-bayern/.archify/architecture-status-backend-20261127-144135/candidate.json",
+    "sha256": "ce0cbbe5730ca0792ce0f7f82eff9cce9d167e5e01e517ab243cd3906b552075",
+    "bytes": 9622
+  },
+  "artifact": {
+    "path": "/Users/iffi/Develop/HealthcareHackathon_2026/challenge-02-kv-bayern/.archify/architecture-status-backend-20261127-144135/status-backend.html",
+    "sha256": "7fb908eff286dcbad4360ddd0e134c6a5a4df60550a299fdee74057ee64a9a31",
+    "bytes": 973838
+  },
+  "gates": {
+    "validate": "fail",
+    "deliver": "not-run",
+    "check": "not-run",
+    "browser-check": "not-run"
+  },
+  "failedStage": "validate",
+  "diagnostics": [
+    {
+      "code": "layout/boundary-encloses-non-member",
+      "severity": "error",
+      "message": "Component \"practice-app\" is not wrapped by boundary \"Quarkus Runtime (services/status-backend :8080)\" but sits inside its frame — move it outside the frame, place the wrapped members in one compact axis-aligned cluster (no empty bay for a non-member), or add it to wraps only when it truly belongs there.",
+      "subject": {
+        "diagramType": "architecture",
+        "boundary": {
+          "kind": "region",
+          "label": "Quarkus Runtime (services/status-backend :8080)",
+          "wraps": [
+            "dashboard",
+            "jaxrs-layer",
+            "status-resource",
+            "kvb-msg-resource",
+            "practice-msg-resource",
+            "health-probe",
+            "status-table",
+            "message-table",
+            "answer-table"
+          ]
+        },
+        "component": "practice-app"
+      },
+      "evidence": {
+        "bounds": {
+          "x": 10,
+          "y": 18,
+          "width": 1200,
+          "height": 646
+        },
+        "component": {
+          "id": "practice-app",
+          "type": "external",
+          "label": "Practice Mobile App",
+          "x": 40,
+          "y": 40,
+          "width": 190,
+          "height": 64,
+          "pos": [
+            40,
+            40
+          ]
+        }
+      },
+      "supportedFixes": [
+        "move \"practice-app\" outside the boundary frame",
+        "reposition the wrapped members into one compact axis-aligned cluster (no empty bay) that leaves non-members outside"
+      ]
+    },
+    {
+      "code": "layout/boundary-encloses-non-member",
+      "severity": "error",
+      "message": "Component \"answer-table\" is not wrapped by boundary \"Unauthenticated HTTP Edge (KVB vs Practice path split)\" but sits inside its frame — move it outside the frame, place the wrapped members in one compact axis-aligned cluster (no empty bay for a non-member), or add it to wraps only when it truly belongs there.",
+      "subject": {
+        "diagramType": "architecture",
+        "boundary": {
+          "kind": "security-group",
+          "label": "Unauthenticated HTTP Edge (KVB vs Practice path split)",
+          "wraps": [
+            "jaxrs-layer",
+            "status-resource",
+            "kvb-msg-resource",
+            "practice-msg-resource"
+          ]
+        },
+        "component": "answer-table"
+      },
+      "evidence": {
+        "bounds": {
+          "x": 310,
+          "y": 90,
+          "width": 900,
+          "height": 334
+        },
+        "component": {
+          "id": "answer-table",
+          "type": "database",
+          "label": "MessageAnswer Entity",
+          "x": 790,
+          "y": 140,
+          "width": 210,
+          "height": 64,
+          "pos": [
+            790,
+            140
+          ]
+        }
+      },
+      "supportedFixes": [
+        "move \"answer-table\" outside the boundary frame",
+        "reposition the wrapped members into one compact axis-aligned cluster (no empty bay) that leaves non-members outside"
+      ]
+    }
+  ],
+  "diagnosticSummary": {
+    "total": 2,
+    "shown": 2,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "/Users/iffi/Develop/HealthcareHackathon_2026/challenge-02-kv-bayern/.archify/architecture-status-backend-20261127-144135/review-2/status-backend.finalize.json",
+    "summaryReceipt": "/Users/iffi/Develop/HealthcareHackathon_2026/challenge-02-kv-bayern/.archify/architecture-status-backend-20261127-144135/review-2/status-backend.finalize-summary.json"
+  },
+  "update": {
+    "status": "current",
+    "installedVersion": "3.3.2",
+    "availableVersion": "3.3.2",
+    "releaseNotes": null,
+    "checkedAt": "2026-11-27T13:42:32.961Z",
+    "source": "cache",
+    "noticeRequired": false,
+    "noticeText": null
+  },
+  "visualReview": "not-requested",
+  "durationMs": 1236,
+  "browserCheck": {
+    "requested": true,
+    "ran": false
+  },
+  "nextAction": {
+    "action": "edit-in-place",
+    "candidate": "/Users/iffi/Develop/HealthcareHackathon_2026/challenge-02-kv-bayern/.archify/architecture-status-backend-20261127-144135/candidate.json",
+    "constraint": "Preserve unaffected semantics and geometry; apply each diagnostic's supportedFixes, or the fix its message names, and do not replace the whole candidate.",
+    "then": "finalize-once"
+  }
+}
