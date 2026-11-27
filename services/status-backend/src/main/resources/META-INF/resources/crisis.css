@@ -163,3 +163,19 @@ html[data-theme=dark] .v2 .cm-map path{fill:#16304f;stroke:#0c1f37}
 html[data-theme=dark] .v2 .cm-map path.cm-hi{fill:#1f4a72}
 html[data-theme=dark] .v2 .cm-app{background:#10363e;color:#9ee3ea}
 @media(max-width:820px){.cm{grid-template-columns:1fr}}
+
+/* Composer: multiple centres and individual practices */
+.cm-picked{display:flex;flex-wrap:wrap;gap:6px;min-height:28px;align-items:center}
+.cm-chip{display:inline-flex;align-items:center;gap:6px;padding:5px 6px 5px 11px;border-radius:99px;background:color-mix(in srgb,var(--blue) 10%,transparent);font-size:13px;font-weight:600}
+.cm-chip b{font-size:10.5px;padding:1px 5px;border-radius:5px;background:#1d6f78;color:#fff}
+.cm-chip button{width:22px;height:22px;padding:0;border:0;border-radius:50%;line-height:1;font-size:15px;background:rgba(0,0,0,.08)}
+.cm-results{display:flex;flex-direction:column;gap:2px;max-height:190px;overflow:auto}
+.cm-results button{display:flex;align-items:center;gap:8px;text-align:left;padding:8px 10px;border:0;border-radius:10px;background:transparent;font-size:13.5px}
+.cm-results button:hover{background:color-mix(in srgb,var(--blue) 7%,transparent)}
+.cm-results i{font-style:normal;font-weight:700;color:var(--blue)}
+.cm-app-tag{font-size:10.5px;padding:1px 5px;border-radius:5px;background:#1d6f78;color:#fff}
+.cm-seg button{font-size:12.5px}
+html[data-theme=dark] .v2 .cm-chip{background:#16304f}
+html[data-theme=dark] .v2 .cm-chip button{background:rgba(255,255,255,.1)}
+html[data-theme=dark] .v2 .cm-results button{background:transparent}
+html[data-theme=dark] .v2 .cm-results button:hover{background:#ffffff0d}

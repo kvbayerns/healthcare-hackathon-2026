@@ -92,7 +92,7 @@ function campaign(kind, inc, offices, extra = {}) {
   if (kind === 'capacity') state.surveys.unshift(rec = { ...base, title: extra.title || `${place}: ${T('Extra patients', 'Zusätzliche Patienten')}`, question: extra.question || T('Can you take additional patients from the affected area?', 'Können Sie zusätzliche Patienten aus dem betroffenen Gebiet aufnehmen?'), responses: {}, time: 'Now', kind: 'capacity' });
   if (kind === 'survey') state.surveys.unshift(rec = { ...base, title: extra.title || `${place}: ${T('Survey', 'Umfrage')}`, question: extra.question, responses: {}, time: 'Now' });
   if (kind === 'message') state.messages.push(rec = { ...base, title: extra.title, body: extra.body, read: 0 });
-  window.CCAPI?.send(kind, rec, offices, extra.target || (inc && { lat: inc.lat, lon: inc.lon, radiusKm: inc.r + (ui.watch ? WATCH_KM : 0), label: inc.name }));
+  window.CCAPI?.send(kind, rec, offices, extra.target || (inc && { lat: inc.lat, lon: inc.lon, radiusKm: inc.r + (ui.watch ? WATCH_KM : 0), label: inc.name }), extra.extraNames);
   log(`${{ request: T('Status request', 'Statusabfrage'), capacity: T('Capacity request', 'Kapazitätsabfrage'), survey: T('Survey', 'Umfrage'), message: T('Alert', 'Meldung') }[kind]} → ${fmt(ids.length)} ${T('doctors', 'Ärzte')} · ${place}`);
   save(); notify(T('Sent (simulation). Replies are arriving live.', 'Gesendet (Simulation). Antworten treffen live ein.'));
   stream(kind, id); refresh(); wave(inc);
@@ -315,7 +315,7 @@ function rightPanel() {
     <div class="cc-big"><b>${pct(a.available, a.total)}%</b><span>${T('of practices available', 'der Praxen verfügbar')}<br><span class="tiny muted">${fmt(a.available)} / ${fmt(a.total)}</span></span></div>${bar(a)}
     <div class="cc-kgrid"><div><b style="color:${SCOL[1]}">${fmt(a.unavailable)}</b>${label('unavailable')}</div><div><b>${fmt(a.unknown)}</b>${label('unknown')}</div><div><b style="color:var(--blue)">${fmt(act.length)}</b>${T('Active incidents', 'Aktive Lagen')}</div></div>
     ${proposals().map((p, i) => `<div class="cc-proposal" role="alert"><span class="cc-chip" style="--c:${p.status === 'CLOSED' ? SCOL[1] : '#e0a100'}">${p.status === 'CLOSED' ? T('Closed', 'Geschlossen') : T('Limited', 'Eingeschränkt')}</span>
-      <b>${esc(p.name)}</b><span class="tiny muted">${T('reported via the app at', 'meldet über die App um')} ${esc(p.time.slice(11, 16))}${p.message ? ` · „${esc(p.message)}“` : ''}</span>
+      ${TYPES[p.type] ? `<span class="cc-chip" style="--c:${TYPES[p.type][0]}">${typeName(p.type)}</span>` : ''}<b>${esc(p.name)}</b><span class="tiny muted">${T('reported via the app at', 'meldet über die App um')} ${esc(p.time.slice(11, 16))}${p.message ? ` · „${esc(p.message)}“` : ''}</span>
       <div class="buttonrow"><button class="primary" data-cc="fromProposal" data-k="${i}">${T('Create incident from report', 'Lage aus Meldung anlegen')}</button><button data-cc="dismissProposal" data-k="${i}">${T('Dismiss', 'Verwerfen')}</button></div></div>`).join('')}
     <button class="primary cc-wide" data-cc="new">+ ${T('New incident', 'Neue Lage')}</button>
     <h3>${T('Active incidents', 'Aktive Lagen')}</h3>
@@ -439,7 +439,7 @@ document.addEventListener('click', e => {
     new: () => startDraft(),
     clearReporter: () => { ui.draft.reporter = null; },
     watch: () => ui.watch = !ui.watch,
-    fromProposal: () => { const p = proposals()[k]; if (!p) return; proposals().splice(k, 1); save(); startDraft(p.office, p.status === 'CLOSED' ? 'other' : 'other', p.time); },
+    fromProposal: () => { const p = proposals()[k]; if (!p) return; proposals().splice(k, 1); save(); startDraft(p.office, TYPES[p.type] ? p.type : 'other', p.time); },
     dismissProposal: () => { proposals().splice(k, 1); save(); },
     cancel: () => ui.draft = null,
     type: () => { ui.draft.type = k; if (!ui.draft.touched && ui.draft.lon != null) ui.draft.name = `${typeName(k)} – ${nearestCity(ui.draft.lon, ui.draft.lat)}`; },
@@ -493,7 +493,7 @@ document.addEventListener('submit', e => {
 
 // Resume streams for campaigns still mid-flight after a reload.
 state.requests.filter(r => r.incident !== undefined && Object.keys(r.responses).length < r.targets.length * .88).forEach(r => stream('request', r.id));
-window.CC = { campaign, zones, inArea, areaStats, km, officeGeo, doctorsOf, incidents, proposals, startDraft, refresh, log, flash, SCOL, WATCH_KM, typeName, flyToCell: id => {
+window.CC = { typeByLabel: l => Object.keys(TYPES).find(k => TYPES[k][2] === l || TYPES[k][1] === l), flyToOffice: id => { const o = officeById(id); if (!o) return; const g = officeGeo(o); ui.noIntro = true; if (!map) return; map.flyTo({ center: g, zoom: 13 }); map.once('moveend', () => practicePopup(id, g)); }, campaign, zones, inArea, areaStats, km, officeGeo, doctorsOf, incidents, proposals, startDraft, refresh, log, flash, SCOL, WATCH_KM, typeName, flyToCell: id => {
     state.page = 'live'; render();
     ui.noIntro = true; const pts = cells[id].geo.flat(3), xs = pts.filter((_, i) => i % 2 === 0), ys = pts.filter((_, i) => i % 2);
     map?.fitBounds([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]], { padding: 80, pitch: ui.d3 ? 55 : 0, bearing: 0, duration: motionOK() ? 1600 : 0 });

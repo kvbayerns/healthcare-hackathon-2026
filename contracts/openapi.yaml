@@ -27,6 +27,8 @@ tags:
     description: KVB dashboard only
   - name: practice
     description: Practice app only
+  - name: notes
+    description: Free-text messages from a practice to the KVB (app → dashboard notification area)
 
 paths:
   /api/status:
@@ -193,6 +195,86 @@ paths:
           description: Invalid header, message is not a SURVEY, or answer is not one of its options
         "404":
           description: Unknown message, or not addressed to this practice
+
+  /api/practice/notes:
+    post:
+      tags: [notes]
+      operationId: sendPracticeNote
+      summary: Practice app sends a free-text message to the KVB
+      parameters:
+        - $ref: "#/components/parameters/PracticeName"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PracticeNoteRequest"
+            example:
+              text: Wir brauchen Verbandsmaterial und einen Notstromgenerator.
+      responses:
+        "201":
+          description: Stored
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PracticeNote"
+        "400":
+          description: Invalid header or text
+    get:
+      tags: [notes]
+      operationId: listOwnPracticeNotes
+      summary: Messages this practice sent to the KVB, newest first
+      parameters:
+        - $ref: "#/components/parameters/PracticeName"
+      responses:
+        "200":
+          description: Sent messages
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PracticeNote"
+        "400":
+          description: "`X-Practice-Name` missing or invalid"
+
+  /api/kvb/notes:
+    get:
+      tags: [notes]
+      operationId: listKvbNotes
+      summary: Dashboard notification area, all practice messages newest first
+      parameters:
+        - name: since
+          in: query
+          required: false
+          description: Only messages sent after this instant.
+          schema:
+            type: string
+            format: date-time
+      responses:
+        "200":
+          description: Messages from practices
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PracticeNote"
+        "400":
+          description: "`since` is not an ISO 8601 instant"
+
+  /api/kvb/notes/{id}/read:
+    post:
+      tags: [notes]
+      operationId: markKvbNoteRead
+      summary: Mark a practice message as read by the KVB
+      parameters:
+        - $ref: "#/components/parameters/MessageId"
+      responses:
+        "204":
+          description: Marked as read
+        "404":
+          description: Unknown message
 
 components:
   parameters:
@@ -416,3 +498,27 @@ components:
           type: string
           minLength: 1
           maxLength: 60
+    PracticeNoteRequest:
+      type: object
+      required: [text]
+      properties:
+        text:
+          type: string
+          minLength: 1
+          maxLength: 1000
+    PracticeNote:
+      type: object
+      required: [id, practiceName, text, sentAt, read]
+      properties:
+        id:
+          type: string
+        practiceName:
+          type: string
+        text:
+          type: string
+        sentAt:
+          type: string
+          format: date-time
+        read:
+          type: boolean
+          description: Whether the KVB has read it.

@@ -5,7 +5,9 @@
 'use strict';
 // shortcut: app practices are pinned to a dataset location by name until the KVB register supplies addresses.
 // Add more [name exactly as the app sends it, lon, lat] rows here; see contracts/mobile-api.md "Demo-Verknüpfung".
-const DEMO_LINKS = [['Praxis Dr. Huber', 12.0960, 49.0180]]; // Regensburg, the concept doc's demo reporter
+const DEMO_LINKS = [ // demo test logins (CrisisConnect Praxis app accounts), one per city
+  ['Praxis Dr. Huber', 12.0960, 49.0180], ['Praxis Dr. Müller', 11.5755, 48.1374], ['Praxis Dr. Schmidt', 13.4319, 48.5667],
+  ['Praxis Dr. Weber', 12.1289, 47.8561], ['Praxis Dr. Fischer', 11.0775, 49.4527], ['Praxis Dr. Wagner', 9.9534, 49.7913]];
 const POLL_MS = 4000;
 const OPTIONS = { request: ['Geöffnet', 'Eingeschränkt', 'Geschlossen'], survey: ['Ja', 'Nein', 'Unklar'] };
 const TO_STATUS = { 'Geöffnet': 'available', 'Eingeschränkt': 'available', 'Geschlossen': 'unavailable', OPERATIONAL: 'available', LIMITED: 'available', CLOSED: 'unavailable' };
@@ -22,6 +24,19 @@ const api = { online: false, busy: false };
 const since = () => state.apiSince || (state.apiSince = new Date(Date.now() - 864e5).toISOString());
 const localIso = iso => { const d = new Date(iso); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16); };
 const hhmm = iso => new Date(iso).toTimeString().slice(0, 5);
+// App disruption format (apps/mobile http_disruption_service.dart): "Störung: Stromausfall – note" / "Störung behoben: Stromausfall".
+function disruption(msg) {
+  const m = /^Störung( behoben)?: ([^–.]+?)(?:\.|\s+–\s+|$)(.*)$/s.exec(msg || '');
+  return m ? { resolved: !!m[1], type: CC.typeByLabel(m[2].trim()) || 'other', label: m[2].trim(), note: m[3].trim() } : null;
+}
+const inbox = () => state.ccInbox || (state.ccInbox = []);
+const appNames = () => state.ccAppNames || (state.ccAppNames = []);
+function notifyKvb(item) {
+  if (inbox().some(x => x.key === item.key)) return;
+  inbox().unshift({ ...item, read: false }); state.ccInbox = inbox().slice(0, 200);
+  if (!appNames().includes(item.name)) appNames().push(item.name);
+  window.dispatchEvent(new CustomEvent('cc-inbox'));
+}
 
 async function call(method, path, body) {
   const r = await fetch(path, { method, headers: { Accept: 'application/json', ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined, credentials: 'same-origin' });
@@ -31,7 +46,7 @@ async function call(method, path, body) {
 const clip = (s, n) => { s = String(s ?? '').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
 
 // Called by crisis.js campaign(): kind = request | capacity | survey | message.
-async function send(kind, rec, offices, target) {
+async function send(kind, rec, offices, target, extraNames = []) {
   if (!api.online || !rec) return;
   const survey = kind !== 'message';
   const body = {
@@ -39,7 +54,7 @@ async function send(kind, rec, offices, target) {
     title: clip(survey ? (rec.question || rec.body || rec.title) : rec.title, 120),
     body: clip(survey ? rec.place || rec.title : rec.body, 2000),
     options: survey ? OPTIONS[kind === 'request' ? 'request' : 'survey'] : [],
-    recipients: [...new Set(offices.map(o => nameByOffice.get(o.id) || o.name))],
+    recipients: [...new Set([...offices.map(o => nameByOffice.get(o.id) || o.name), ...extraNames])],
     target: target && { lat: target.lat, lon: target.lon, radiusKm: Math.min(500, Math.max(.1, target.radiusKm)), label: clip(target.label, 120) },
   };
   try {
@@ -68,12 +83,13 @@ async function pollStatuses() {
     if (!TO_STATUS[r.status]) continue;
     const id = officeByName.get(r.practiceName), o = id && officeById(id);
     CC.log(`${r.practiceName} (App): ${r.status}${r.message ? ` – ${r.message}` : ''}`, r.status === 'CLOSED' ? '#d94246' : r.status === 'LIMITED' ? '#e0a100' : '#24952b');
+    notifyKvb({ key: `s${r.id}`, kind: 'status', name: r.practiceName, status: r.status, text: r.message || '', at: r.updatedAt });
     if (o) {
       applyStatus(o, r.status, r.practiceName, r.updatedAt);
       // A disruption becomes a proposal; only KVB staff turn it into an incident.
-      const list = CC.proposals(), i = list.findIndex(p => p.office === id);
-      if (i >= 0) list.splice(i, 1);
-      if (r.status !== 'OPERATIONAL') list.unshift({ name: r.practiceName, office: id, status: r.status, message: clip(r.message, 140), time: localIso(r.updatedAt) });
+      const list = CC.proposals(), d = disruption(r.message), i = list.findIndex(p => p.office === id && (!d || p.type === d.type));
+      if (i >= 0) list.splice(i, 1); // a newer report, or "Störung behoben", replaces the open proposal
+      if (r.status !== 'OPERATIONAL' && !d?.resolved) list.unshift({ name: r.practiceName, office: id, status: r.status, type: d?.type, message: clip(d ? d.note : r.message, 140), time: localIso(r.updatedAt) });
     } else {
       state.reports.unshift({ name: r.practiceName, status: TO_STATUS[r.status], time: hhmm(r.updatedAt) });
     }
@@ -92,6 +108,7 @@ async function pollAnswers() {
       if (rec.remoteAnswers[a.practiceName] === a.answer) continue;
       rec.remoteAnswers[a.practiceName] = a.answer; changed = true;
       CC.log(`${a.practiceName} ${T('answered', 'antwortet')}: ${a.answer} · ${rec.title}`, '#1d6f78');
+      notifyKvb({ key: `a${rec.remote}:${a.practiceName}:${a.answer}`, kind: 'answer', name: a.practiceName, text: `${a.answer} · ${rec.title}`, at: a.answeredAt });
       const id = officeByName.get(a.practiceName), o = id && officeById(id);
       if (!o) continue;
       const docs = new Set(CC.doctorsOf(id).map(d => d.id));
@@ -104,11 +121,36 @@ async function pollAnswers() {
   return changed;
 }
 
+async function pollNotes() {
+  const since = state.notesSince || new Date(Date.now() - 864e5).toISOString();
+  const rows = await call('GET', `/api/kvb/notes?since=${encodeURIComponent(since)}`);
+  for (const n of rows.slice().reverse()) {
+    if (n.sentAt > (state.notesSince || '')) state.notesSince = n.sentAt;
+    notifyKvb({ key: `n${n.id}`, kind: 'note', remote: n.id, name: n.practiceName, text: n.text, at: n.sentAt });
+    CC.log(`${n.practiceName} → KVB: ${n.text}`, '#1d6f78');
+  }
+  return rows.length > 0;
+}
+async function markRead(keys) {
+  for (const x of inbox().filter(i => keys.includes(i.key) && !i.read)) {
+    x.read = true;
+    if (x.kind === 'note' && api.online) call('POST', `/api/kvb/notes/${encodeURIComponent(x.remote)}/read`).catch(() => {});
+  }
+  save(); window.dispatchEvent(new CustomEvent('cc-inbox'));
+}
+// Messages to practices without a map location (e.g. an app practice found in the notification area).
+async function sendDirect(kind, text, names) {
+  const survey = kind !== 'message';
+  const res = await call('POST', '/api/kvb/messages', { type: survey ? 'SURVEY' : 'INFO', title: clip(text.title, 120), body: clip(text.body, 2000),
+    options: survey ? OPTIONS[kind === 'request' ? 'request' : 'survey'] : [], recipients: names });
+  CC.log(`${T('Delivered to the practice app', 'An die Praxis-App zugestellt')}: ${names.join(', ')}`, '#1d6f78');
+  return res;
+}
 async function poll() {
   if (api.busy || document.hidden) return;
   api.busy = true;
   try {
-    const changed = (await pollStatuses()) | (await pollAnswers());
+    const changed = (await pollStatuses()) | (await pollAnswers()) | (await pollNotes());
     if (!api.online) { api.online = true; document.body.dataset.backend = 'online'; }
     if (changed) { save(); state.page === 'live' ? CC.refresh() : !$('modal').open && render(); }
   } catch (e) {
@@ -117,6 +159,6 @@ async function poll() {
   } finally { api.busy = false; }
 }
 
-window.CCAPI = { send, isLinked: id => nameByOffice.has(id), nameFor: id => nameByOffice.get(id), get online() { return api.online; } };
+window.CCAPI = { send, sendDirect, markRead, poll: () => { api.busy = false; return poll(); }, inbox, appNames, officeOf: name => officeByName.get(name), isLinked: id => nameByOffice.has(id), nameFor: id => nameByOffice.get(id), get online() { return api.online; } };
 if (location.protocol.startsWith('http')) { poll(); setInterval(poll, POLL_MS); }
 })();
