@@ -140,7 +140,22 @@ Demo-Praxis der App auf der Karte erscheint, ordnet das Dashboard **„Praxis Dr
 einem Standort in Regensburg zu (`DEMO_LINKS` in `api.js`). Weitere App-Praxen dort
 eintragen. Später kommt der Standort aus dem Register.
 
-## Offene Punkte
+### Nachrichten Praxis → KVB (neu, Stand 27.11.2026 nachmittags)
+
+Spezifiziert in `openapi.yaml` (Tag `notes`), implementiert in `NotesResource.java`, getestet in `NotesApiTest.java`.
+
+- `POST /api/practice/notes` (Header `X-Practice-Name`), Body `{ "text": "…" }` (1–1000 Zeichen) → `201` mit der gespeicherten Nachricht.
+- `GET /api/practice/notes` (Header `X-Practice-Name`) → eigene gesendete Nachrichten, neueste zuerst, mit `read` (hat die KVB sie gelesen).
+- `GET /api/kvb/notes?since=…` ← nur Dashboard (Benachrichtigungsbereich).
+- `POST /api/kvb/notes/{id}/read` ← nur Dashboard → `204`.
+
+Das Dashboard zeigt diese Nachrichten, App-Statusmeldungen und Umfrage-Antworten in der **Glocke** oben rechts,
+mit „Antworten“ (Nachricht nur an diese Praxis) und „Auf Karte“.
+
+**Störungen aus der App** (PR #12): `Störung: <Art> – <Notiz>` erzeugt im Dashboard einen Lagevorschlag mit
+der passenden Art; `Störung behoben: <Art>` entfernt ihn wieder.
+
+
 
 - **Entschieden: ein Account pro Praxis.** Die KVB schickt Benutzername und
   Passwort an die Praxis. Dieselben Zugangsdaten gelten auf mehreren Geräten.

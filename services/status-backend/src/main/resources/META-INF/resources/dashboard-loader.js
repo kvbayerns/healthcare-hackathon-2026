@@ -10,7 +10,7 @@
       read('/api/dashboard/data'), read('/api/dashboard/state')
     ]);
     if (window.DASHBOARD_STATE.theme) document.documentElement.dataset.theme = window.DASHBOARD_STATE.theme;
-    for (const src of ['/app.js', '/crisis.js', '/stats.js', '/api.js', '/compose.js', '/v2/v2.js']) {
+    for (const src of ['/app.js', '/crisis.js', '/stats.js', '/api.js', '/compose.js', '/activity.js', '/v2/v2.js']) {
       await new Promise((resolve, reject) => {
         const script = document.createElement('script');
         script.src = src;

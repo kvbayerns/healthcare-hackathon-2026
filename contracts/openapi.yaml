@@ -27,6 +27,16 @@ tags:
     description: KVB dashboard only
   - name: practice
     description: Practice app only
+  - name: auth
+    description: Practice login (one account per practice, one token per device). Format of the Flutter app's HttpAuthService.
+  - name: accounts
+    description: KVB manages practice logins (create, list, block)
+  - name: disruptions
+    description: Disruptions reported by a practice, stored on the server so all its devices and the KVB see the same
+  - name: activity
+    description: Who is reachable, offline periods, replies and history per app practice (dashboard)
+  - name: notes
+    description: Free-text messages from a practice to the KVB (app → dashboard notification area)
 
 paths:
   /api/status:
@@ -194,6 +204,325 @@ paths:
         "404":
           description: Unknown message, or not addressed to this practice
 
+  /api/practice/notes:
+    post:
+      tags: [notes]
+      operationId: sendPracticeNote
+      summary: Practice app sends a free-text message to the KVB
+      parameters:
+        - $ref: "#/components/parameters/PracticeName"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PracticeNoteRequest"
+            example:
+              text: Wir brauchen Verbandsmaterial und einen Notstromgenerator.
+      responses:
+        "201":
+          description: Stored
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PracticeNote"
+        "400":
+          description: Invalid header or text
+    get:
+      tags: [notes]
+      operationId: listOwnPracticeNotes
+      summary: Messages this practice sent to the KVB, newest first
+      parameters:
+        - $ref: "#/components/parameters/PracticeName"
+      responses:
+        "200":
+          description: Sent messages
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PracticeNote"
+        "400":
+          description: "`X-Practice-Name` missing or invalid"
+
+  /api/kvb/notes:
+    get:
+      tags: [notes]
+      operationId: listKvbNotes
+      summary: Dashboard notification area, all practice messages newest first
+      parameters:
+        - name: since
+          in: query
+          required: false
+          description: Only messages sent after this instant.
+          schema:
+            type: string
+            format: date-time
+      responses:
+        "200":
+          description: Messages from practices
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PracticeNote"
+        "400":
+          description: "`since` is not an ISO 8601 instant"
+
+  /api/kvb/notes/{id}/read:
+    post:
+      tags: [notes]
+      operationId: markKvbNoteRead
+      summary: Mark a practice message as read by the KVB
+      parameters:
+        - $ref: "#/components/parameters/MessageId"
+      responses:
+        "204":
+          description: Marked as read
+        "404":
+          description: Unknown message
+
+  /auth/login:
+    post:
+      tags: [auth]
+      operationId: login
+      summary: Practice login; returns a device token (no automatic expiry, revoked by logout or KVB block)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginResponse"
+        "401":
+          description: Wrong username or password, or account blocked
+        "429":
+          description: Too many failed attempts, try again later
+
+  /auth/me:
+    get:
+      tags: [auth]
+      operationId: me
+      summary: Who am I (token check on app start)
+      parameters:
+        - $ref: "#/components/parameters/Authorization"
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthUser"
+        "401":
+          description: Token missing, unknown or revoked
+
+  /auth/logout:
+    post:
+      tags: [auth]
+      operationId: logout
+      summary: Sign out this device (revokes its token)
+      parameters:
+        - $ref: "#/components/parameters/Authorization"
+      responses:
+        "204":
+          description: Signed out
+
+  /api/kvb/accounts:
+    get:
+      tags: [accounts]
+      operationId: listAccounts
+      summary: All practice logins (never passwords)
+      responses:
+        "200":
+          description: Accounts
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Account"
+    post:
+      tags: [accounts]
+      operationId: createAccount
+      summary: Create a practice login, or issue a new password for an existing username
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateAccountRequest"
+      responses:
+        "201":
+          description: Created; the password is shown only in this response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreatedAccount"
+        "400":
+          description: Invalid username, practice name or password
+
+  /api/kvb/accounts/{username}/block:
+    post:
+      tags: [accounts]
+      operationId: setAccountBlocked
+      summary: Block (all devices get 401 at once) or unblock a practice login
+      parameters:
+        - name: username
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BlockRequest"
+      responses:
+        "204":
+          description: Changed
+        "404":
+          description: Unknown username
+
+  /api/practice/disruptions:
+    get:
+      tags: [disruptions]
+      operationId: listOwnDisruptions
+      summary: This practice's disruptions, newest first
+      parameters:
+        - $ref: "#/components/parameters/PracticeName"
+        - $ref: "#/components/parameters/DisruptionState"
+      responses:
+        "200":
+          description: Disruptions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Disruption"
+        "400":
+          description: Invalid header or state
+    post:
+      tags: [disruptions]
+      operationId: reportDisruption
+      summary: 'Report a disruption. Also posts a LIMITED status ("Störung: <Art> – <Notiz>") so status views stay in sync.'
+      parameters:
+        - $ref: "#/components/parameters/PracticeName"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReportDisruptionRequest"
+      responses:
+        "201":
+          description: Stored (or the existing one, if clientId was already used by this practice)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Disruption"
+        "400":
+          description: Invalid header, kind or note
+
+  /api/practice/disruptions/{id}/resolve:
+    post:
+      tags: [disruptions]
+      operationId: resolveOwnDisruption
+      summary: 'Mark own disruption resolved. Posts "Störung behoben: …" (OPERATIONAL if none open, else LIMITED).'
+      parameters:
+        - $ref: "#/components/parameters/MessageId"
+        - $ref: "#/components/parameters/PracticeName"
+      responses:
+        "200":
+          description: Resolved (idempotent)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Disruption"
+        "404":
+          description: Unknown, or not this practice's disruption
+
+  /api/kvb/disruptions:
+    get:
+      tags: [disruptions]
+      operationId: listKvbDisruptions
+      summary: All practices' disruptions, newest first (dashboard)
+      parameters:
+        - $ref: "#/components/parameters/DisruptionState"
+      responses:
+        "200":
+          description: Disruptions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Disruption"
+
+  /api/kvb/disruptions/{id}/resolve:
+    post:
+      tags: [disruptions]
+      operationId: resolveKvbDisruption
+      summary: KVB closes a disruption (S3)
+      parameters:
+        - $ref: "#/components/parameters/MessageId"
+      responses:
+        "200":
+          description: Resolved (idempotent)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Disruption"
+        "404":
+          description: Unknown disruption
+
+  /api/kvb/activity:
+    get:
+      tags: [activity]
+      operationId: listPracticeActivity
+      summary: 'One row per practice login: online/offline, last seen, open disruptions, unanswered surveys, response times'
+      responses:
+        "200":
+          description: Activity per practice
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PracticeActivity"
+
+  /api/kvb/activity/{username}/timeline:
+    get:
+      tags: [activity]
+      operationId: getPracticeTimeline
+      summary: Everything that happened with one practice, newest first (logins, offline periods, reports, replies, non-replies)
+      parameters:
+        - name: username
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Timeline
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TimelineEvent"
+        "404":
+          description: Unknown username
+
 components:
   parameters:
     MessageId:
@@ -212,6 +541,21 @@ components:
         type: string
       example: Praxis%20Dr.%20Huber
 
+    Authorization:
+      name: Authorization
+      in: header
+      required: false
+      description: "`Bearer <token>` from /auth/login. On practice endpoints it replaces X-Practice-Name (the server decides who the practice is)."
+      schema:
+        type: string
+    DisruptionState:
+      name: state
+      in: query
+      required: false
+      description: "`open` (default), `resolved` or `all`"
+      schema:
+        type: string
+        enum: [open, resolved, all]
   schemas:
     Status:
       type: string
@@ -416,3 +760,226 @@ components:
           type: string
           minLength: 1
           maxLength: 60
+    PracticeNoteRequest:
+      type: object
+      required: [text]
+      properties:
+        text:
+          type: string
+          minLength: 1
+          maxLength: 1000
+    PracticeNote:
+      type: object
+      required: [id, practiceName, text, sentAt, read]
+      properties:
+        id:
+          type: string
+        practiceName:
+          type: string
+        text:
+          type: string
+        sentAt:
+          type: string
+          format: date-time
+        read:
+          type: boolean
+          description: Whether the KVB has read it.
+    LoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          type: string
+          maxLength: 40
+        password:
+          type: string
+          maxLength: 200
+        deviceName:
+          type: string
+          maxLength: 80
+          description: Optional, shown to the KVB per token (A4)
+    AuthUser:
+      type: object
+      required: [id, displayName, roles]
+      properties:
+        id:
+          type: string
+          description: Username
+        displayName:
+          type: string
+          description: Practice name, used for X-Practice-Name and as message recipient
+        roles:
+          type: array
+          items:
+            type: string
+    LoginResponse:
+      type: object
+      required: [accessToken, user]
+      properties:
+        accessToken:
+          type: string
+        user:
+          $ref: "#/components/schemas/AuthUser"
+    Account:
+      type: object
+      required: [username, practiceName, blocked, devices, createdAt]
+      properties:
+        username:
+          type: string
+        practiceName:
+          type: string
+        blocked:
+          type: boolean
+        devices:
+          type: integer
+          description: Signed-in devices (active tokens)
+        createdAt:
+          type: string
+          format: date-time
+    CreateAccountRequest:
+      type: object
+      required: [username, practiceName]
+      properties:
+        username:
+          type: string
+          pattern: "^[a-z0-9._-]{3,40}$"
+        practiceName:
+          type: string
+          maxLength: 200
+        password:
+          type: string
+          minLength: 10
+          maxLength: 200
+          description: Optional; a random one is generated if omitted
+    CreatedAccount:
+      type: object
+      required: [username, practiceName, password]
+      properties:
+        username:
+          type: string
+        practiceName:
+          type: string
+        password:
+          type: string
+    BlockRequest:
+      type: object
+      required: [blocked]
+      properties:
+        blocked:
+          type: boolean
+    DisruptionKind:
+      type: string
+      description: Same keys as the dashboard incident types and the app
+      enum: [flood, power, storm, fire, epidemic, comms, chemical, defence, other]
+    ReportDisruptionRequest:
+      type: object
+      required: [kind]
+      properties:
+        kind:
+          $ref: "#/components/schemas/DisruptionKind"
+        note:
+          type: string
+          maxLength: 200
+        clientId:
+          type: string
+          maxLength: 80
+          description: Device-generated id; reporting the same clientId again returns the stored disruption (offline retry, S5)
+    Disruption:
+      type: object
+      required: [id, practiceName, kind, reportedAt]
+      properties:
+        id:
+          type: string
+        practiceName:
+          type: string
+        kind:
+          $ref: "#/components/schemas/DisruptionKind"
+        note:
+          type: string
+          nullable: true
+        reportedAt:
+          type: string
+          format: date-time
+        resolvedAt:
+          type: string
+          format: date-time
+          nullable: true
+        resolvedBy:
+          type: string
+          nullable: true
+          description: "`practice` or `kvb`"
+    PracticeActivity:
+      type: object
+      required: [username, practiceName, online, blocked, devices, openDisruptions, surveys, answered, unanswered, offlineSeconds24h]
+      properties:
+        username:
+          type: string
+        practiceName:
+          type: string
+        online:
+          type: boolean
+          description: An app of this practice checked in within the last 3 minutes
+        lastSeenAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Null = never signed in
+        offlineSinceSeconds:
+          type: integer
+          format: int64
+          nullable: true
+        blocked:
+          type: boolean
+        devices:
+          type: integer
+        openDisruptions:
+          type: integer
+        surveys:
+          type: integer
+          description: Surveys addressed to this practice
+        answered:
+          type: integer
+        unanswered:
+          type: integer
+        oldestUnansweredSeconds:
+          type: integer
+          format: int64
+          nullable: true
+          description: Longest a survey has been waiting for this practice's reply
+        avgResponseSeconds:
+          type: integer
+          format: int64
+          nullable: true
+        offlineSeconds24h:
+          type: integer
+          format: int64
+          description: Time offline during the last 24 hours (only after the first sign-in)
+        lastStatus:
+          type: string
+          nullable: true
+        lastStatusAt:
+          type: string
+          format: date-time
+          nullable: true
+    TimelineEvent:
+      type: object
+      required: [at, type, text]
+      properties:
+        at:
+          type: string
+          format: date-time
+        type:
+          type: string
+          description: login, logout, offline, status, disruption, disruption_resolved, message, answer, no_answer, note
+        text:
+          type: string
+        detail:
+          type: string
+          nullable: true
+        durationSeconds:
+          type: integer
+          format: int64
+          nullable: true
+          description: Offline period length, disruption duration, response time or how long a reply has been missing
+        ongoing:
+          type: boolean
