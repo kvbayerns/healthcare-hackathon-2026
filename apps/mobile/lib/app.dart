@@ -4,18 +4,23 @@ import 'core/auth/auth_controller.dart';
 import 'core/auth/auth_scope.dart';
 import 'core/disruptions/disruption.dart';
 import 'core/disruptions/mock_disruption_service.dart';
+import 'core/i18n/strings.dart';
 import 'core/messages/message_inbox.dart';
 import 'features/auth/login_screen.dart';
 import 'features/home/home_screen.dart';
 
 /// Root-Widget: Theme, AuthScope und Weiche zwischen Login und Hauptscreen.
 class KvbStatusApp extends StatelessWidget {
-  const KvbStatusApp({
+  KvbStatusApp({
     super.key,
     required this.authController,
     this.disruptionService,
     this.messageInbox,
-  });
+    LanguageController? languageController,
+  }) : languageController = languageController ?? LanguageController();
+
+  /// Sprache der App (DE/EN).
+  final LanguageController languageController;
 
   final AuthController authController;
 
@@ -29,7 +34,9 @@ class KvbStatusApp extends StatelessWidget {
   Widget build(BuildContext context) {
     final base = ColorScheme.fromSeed(seedColor: const Color(0xFF005CA9));
 
-    return AuthScope(
+    return LanguageScope(
+      controller: languageController,
+      child: AuthScope(
       controller: authController,
       child: MaterialApp(
         title: 'Statusmeldung',
@@ -53,6 +60,7 @@ class KvbStatusApp extends StatelessWidget {
           disruptionService: disruptionService ?? MockDisruptionService(),
           messageInbox: messageInbox,
         ),
+      ),
       ),
     );
   }

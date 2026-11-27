@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/i18n/strings.dart';
 import '../../core/messages/message_inbox.dart';
 import '../../core/messages/messages_controller.dart';
 
@@ -16,16 +17,13 @@ class MessagesScreen extends StatelessWidget {
   final MessagesController controller;
   final MessageKind kind;
 
-  String get _title =>
-      kind == MessageKind.survey ? 'Umfragen der KVB' : 'Meldungen der KVB';
-
-  String get _empty =>
-      kind == MessageKind.survey ? 'Keine Umfragen.' : 'Keine Meldungen.';
-
   @override
   Widget build(BuildContext context) {
+    final s = S.of(context);
+    final survey = kind == MessageKind.survey;
+    final empty = survey ? s.noSurveys : s.noMessages;
     return Scaffold(
-      appBar: AppBar(title: Text(_title)),
+      appBar: AppBar(title: Text(survey ? s.surveys : s.messages)),
       body: SafeArea(
         child: ListenableBuilder(
           listenable: controller,
@@ -39,7 +37,7 @@ class MessagesScreen extends StatelessWidget {
                 padding: const EdgeInsets.all(16),
                 children: [
                   if (error != null) ...[
-                    MessagesErrorBanner(message: error),
+                    MessagesErrorBanner(message: s.error(error)),
                     const SizedBox(height: 12),
                   ],
                   if (messages.isEmpty)
@@ -47,7 +45,7 @@ class MessagesScreen extends StatelessWidget {
                       padding: const EdgeInsets.only(top: 80),
                       child: Center(
                         child: Text(
-                          controller.isLoading ? 'Wird geladen …' : _empty,
+                          controller.isLoading ? s.loading : empty,
                         ),
                       ),
                     ),
@@ -73,13 +71,16 @@ class MessageCard extends StatelessWidget {
   final MessagesController controller;
 
   Future<void> _answer(BuildContext context, String option) async {
+    final s = S.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final error = await controller.answer(message, option);
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text(error ?? 'Antwort „$option“ an die KVB gesendet.'),
+          content: Text(
+            error == null ? s.answerSent(option) : s.error(error),
+          ),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -88,6 +89,7 @@ class MessageCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final s = S.of(context);
     final isSurvey = message.kind == MessageKind.survey;
     final busy = controller.isAnswering(message.id);
     final answer = message.answer;
@@ -112,7 +114,7 @@ class MessageCard extends StatelessWidget {
                 ),
                 const SizedBox(width: 6),
                 Text(
-                  '${isSurvey ? 'Abfrage' : 'Information'} · '
+                  '${isSurvey ? s.survey : s.information} · '
                   '${_formatTime(context, message.sentAt)}',
                   style: theme.textTheme.labelMedium,
                 ),
@@ -151,7 +153,7 @@ class MessageCard extends StatelessWidget {
                 children: [
                   Icon(Icons.check_circle, size: 18, color: Colors.green.shade700),
                   const SizedBox(width: 6),
-                  Expanded(child: Text('Ihre Antwort: $answer')),
+                  Expanded(child: Text(s.yourAnswer(answer))),
                 ],
               ),
             ],

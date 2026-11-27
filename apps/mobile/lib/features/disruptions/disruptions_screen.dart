@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/disruptions/disruption.dart';
 import '../../core/disruptions/disruptions_controller.dart';
+import '../../core/i18n/strings.dart';
 import 'report_disruption_screen.dart';
 
 /// Offene Störungen der Praxis. „Behoben“ gibt es nur bei gemeldeten Störungen.
@@ -20,11 +21,16 @@ class DisruptionsScreen extends StatelessWidget {
   Future<void> _resolve(BuildContext context, Disruption disruption) async {
     final confirmed = await confirmResolve(context, disruption);
     if (!confirmed || !context.mounted) return;
+    final s = S.of(context);
     final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
     final error = await controller.resolve(disruption);
     messenger.showSnackBar(
       SnackBar(
-        content: Text(error ?? '„${disruption.kind.label}“ als behoben gemeldet.'),
+        content: Text(
+          error == null
+              ? s.markedResolved(s.kind(disruption.kind))
+              : s.error(error),
+        ),
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -33,7 +39,7 @@ class DisruptionsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Störungen')),
+      appBar: AppBar(title: Text(S.of(context).disruptions)),
       body: SafeArea(
         child: ListenableBuilder(
           listenable: controller,
@@ -47,7 +53,7 @@ class DisruptionsScreen extends StatelessWidget {
                 children: [
                   if (error != null) ...[
                     Text(
-                      error,
+                      S.of(context).error(error),
                       style: TextStyle(
                         color: Theme.of(context).colorScheme.error,
                       ),
@@ -55,9 +61,11 @@ class DisruptionsScreen extends StatelessWidget {
                     const SizedBox(height: 12),
                   ],
                   if (open.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.only(top: 80),
-                      child: Center(child: Text('Keine offenen Störungen.')),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 80),
+                      child: Center(
+                        child: Text(S.of(context).noOpenDisruptions),
+                      ),
                     ),
                   for (final d in open)
                     DisruptionTile(
@@ -83,22 +91,21 @@ class DisruptionsScreen extends StatelessWidget {
 /// Rückfrage vor „Behoben“, damit eine bestehende Störung nicht aus Versehen
 /// bei der KVB verschwindet.
 Future<bool> confirmResolve(BuildContext context, Disruption disruption) async {
+  final s = S.of(context);
   final confirmed = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
-      title: Text('„${disruption.kind.label}“ behoben?'),
-      content: const Text(
-        'Die KVB sieht danach, dass diese Störung nicht mehr besteht.',
-      ),
+      title: Text(s.resolveQuestion(s.kind(disruption.kind))),
+      content: Text(s.resolveExplanation),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(false),
-          child: const Text('Abbrechen'),
+          child: Text(s.cancel),
         ),
         FilledButton(
           onPressed: () => Navigator.of(context).pop(true),
           style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
-          child: const Text('Ja, behoben'),
+          child: Text(s.yesResolved),
         ),
       ],
     ),
@@ -117,7 +124,7 @@ class ReportDisruptionButton extends StatelessWidget {
     return FilledButton.icon(
       onPressed: onPressed,
       icon: const Icon(Icons.warning_amber_rounded, size: 28),
-      label: const Text('Störung melden'),
+      label: Text(S.of(context).reportDisruption),
       style: FilledButton.styleFrom(
         backgroundColor: const Color(0xFFC62828),
         foregroundColor: Colors.white,
@@ -158,8 +165,14 @@ class DisruptionTile extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(disruption.kind.label, style: theme.textTheme.titleSmall),
-                  Text('gemeldet $time', style: theme.textTheme.bodySmall),
+                  Text(
+                    S.of(context).kind(disruption.kind),
+                    style: theme.textTheme.titleSmall,
+                  ),
+                  Text(
+                    S.of(context).reportedAt(time),
+                    style: theme.textTheme.bodySmall,
+                  ),
                   if (note != null)
                     Text(note, maxLines: 2, overflow: TextOverflow.ellipsis),
                 ],
@@ -169,7 +182,7 @@ class DisruptionTile extends StatelessWidget {
             OutlinedButton.icon(
               onPressed: onResolve,
               icon: const Icon(Icons.check, size: 18),
-              label: const Text('Behoben'),
+              label: Text(S.of(context).resolved),
               style: OutlinedButton.styleFrom(
                 foregroundColor: const Color(0xFF2E7D32),
                 side: const BorderSide(color: Color(0xFF2E7D32)),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/disruptions/disruption.dart';
 import '../../core/disruptions/disruptions_controller.dart';
+import '../../core/i18n/strings.dart';
 import '../../core/messages/message_inbox.dart';
 import '../../core/messages/messages_controller.dart';
 import '../disruptions/report_disruption_screen.dart';
@@ -66,9 +67,9 @@ class _ArchiveViewState extends State<ArchiveView> {
                 },
                 child: entries.isEmpty
                     ? ListView(
-                        children: const [
-                          SizedBox(height: 120),
-                          Center(child: Text('Noch keine Einträge im Archiv.')),
+                        children: [
+                          const SizedBox(height: 120),
+                          Center(child: Text(S.of(context).archiveEmpty)),
                         ],
                       )
                     : ListView.separated(
@@ -86,15 +87,19 @@ class _ArchiveViewState extends State<ArchiveView> {
     );
   }
 
-  String _label(_Filter f) => switch (f) {
-        _Filter.all => 'Alle',
-        _Filter.messages => 'Meldungen',
-        _Filter.surveys => 'Umfragen',
-        _Filter.disruptions => 'Störungen',
-      };
+  String _label(_Filter f) {
+    final s = S.of(context);
+    return switch (f) {
+      _Filter.all => s.filterAll,
+      _Filter.messages => s.messages,
+      _Filter.surveys => s.surveys,
+      _Filter.disruptions => s.disruptions,
+    };
+  }
 
   List<_Entry> _entries() {
     final show = _filter;
+    final s = S.of(context);
     final all = widget.messages?.messages ?? const <KvbMessage>[];
     return [
       if (show == _Filter.all || show == _Filter.messages)
@@ -104,7 +109,7 @@ class _ArchiveViewState extends State<ArchiveView> {
             title: m.title,
             subtitle: m.body,
             time: m.sentAt,
-            label: 'Meldung der KVB',
+            label: s.kvbMessage,
           ),
       if (show == _Filter.all || show == _Filter.surveys)
         for (final m in all.where(
@@ -113,9 +118,9 @@ class _ArchiveViewState extends State<ArchiveView> {
           _Entry(
             icon: Icons.check_circle_outline,
             title: m.title,
-            subtitle: 'Ihre Antwort: ${m.answer}',
+            subtitle: s.yourAnswer(m.answer!),
             time: m.sentAt,
-            label: 'Umfrage beantwortet',
+            label: s.surveyAnswered,
           ),
       if (show == _Filter.all || show == _Filter.disruptions)
         for (final d in widget.disruptions.closed) _disruptionEntry(d),
@@ -126,13 +131,15 @@ class _ArchiveViewState extends State<ArchiveView> {
     String clock(DateTime t) => TimeOfDay.fromDateTime(t).format(context);
     final resolvedAt = d.resolvedAt ?? d.reportedAt;
     final note = d.note == null ? '' : ' · ${d.note}';
+    final s = S.of(context);
     return _Entry(
       icon: d.kind.icon,
-      title: d.kind.label,
-      subtitle: 'gemeldet ${clock(d.reportedAt)}, behoben ${clock(resolvedAt)}'
+      title: s.kind(d.kind),
+      subtitle:
+          '${s.reportedAndResolved(clock(d.reportedAt), clock(resolvedAt))}'
           '$note',
       time: resolvedAt,
-      label: 'Störung behoben',
+      label: s.disruptionResolved,
       done: true,
     );
   }

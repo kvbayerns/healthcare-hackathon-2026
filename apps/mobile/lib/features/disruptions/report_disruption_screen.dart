@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/auth/auth_service.dart';
 import '../../core/disruptions/disruption.dart';
+import '../../core/i18n/strings.dart';
 
 /// Störung an die KVB melden: Art wählen, optional kurzer Text, senden.
 ///
@@ -61,7 +62,7 @@ class _ReportDisruptionScreenState extends State<ReportDisruptionScreen> {
       if (mounted) setState(() => _error = e.message);
     } catch (_) {
       if (mounted) {
-        setState(() => _error = 'Meldung konnte nicht gesendet werden.');
+        setState(() => _error = S.of(context).sendFailed);
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -71,13 +72,14 @@ class _ReportDisruptionScreenState extends State<ReportDisruptionScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final s = S.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Störung melden')),
+      appBar: AppBar(title: Text(s.reportDisruption)),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            Text('Was ist das Problem?', style: theme.textTheme.titleMedium),
+            Text(s.whatIsTheProblem, style: theme.textTheme.titleMedium),
             const SizedBox(height: 12),
             GridView.count(
               crossAxisCount: 2,
@@ -101,9 +103,9 @@ class _ReportDisruptionScreenState extends State<ReportDisruptionScreen> {
               enabled: !_busy,
               maxLines: 3,
               maxLength: 200,
-              decoration: const InputDecoration(
-                labelText: 'Hinweis für die KVB (optional)',
-                helperText: 'Keine Patientendaten eingeben',
+              decoration: InputDecoration(
+                labelText: s.noteForKvb,
+                helperText: s.noPatientData,
               ),
             ),
           ],
@@ -125,7 +127,7 @@ class _ReportDisruptionScreenState extends State<ReportDisruptionScreen> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        _error!,
+                        s.error(_error!),
                         style: TextStyle(color: theme.colorScheme.error),
                       ),
                     ),
@@ -136,7 +138,7 @@ class _ReportDisruptionScreenState extends State<ReportDisruptionScreen> {
               FilledButton.icon(
                 onPressed: _kind == null || _busy ? null : _submit,
                 icon: const Icon(Icons.send),
-                label: Text(_busy ? 'Wird gesendet …' : 'An die KVB senden'),
+                label: Text(_busy ? s.sending : s.sendToKvb),
               ),
             ],
           ),
@@ -193,7 +195,7 @@ class _KindTile extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  kind.label,
+                  S.of(context).kind(kind),
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: foreground,

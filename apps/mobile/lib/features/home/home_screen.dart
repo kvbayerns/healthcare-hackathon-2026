@@ -4,6 +4,8 @@ import '../../core/auth/auth_scope.dart';
 import '../../core/auth/auth_service.dart';
 import '../../core/disruptions/disruption.dart';
 import '../../core/disruptions/disruptions_controller.dart';
+import '../../core/i18n/language_button.dart';
+import '../../core/i18n/strings.dart';
 import '../../core/messages/message_inbox.dart';
 import '../../core/messages/messages_controller.dart';
 import '../archive/archive_view.dart';
@@ -111,7 +113,9 @@ class _HomeScreenState extends State<HomeScreen> {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text('Störung „${created.kind.label}“ an die KVB gemeldet.'),
+          content: Text(
+            S.of(context).reported(S.of(context).kind(created.kind)),
+          ),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -126,8 +130,9 @@ class _HomeScreenState extends State<HomeScreen> {
       appBar: AppBar(
         title: Text(widget.user.displayName),
         actions: [
+          const LanguageButton(),
           IconButton(
-            tooltip: 'Abmelden',
+            tooltip: S.of(context).logout,
             onPressed: auth.signOut,
             icon: const Icon(Icons.logout),
           ),
@@ -168,16 +173,16 @@ class _HomeScreenState extends State<HomeScreen> {
           NavigationBar(
             selectedIndex: _tab,
             onDestinationSelected: (i) => setState(() => _tab = i),
-            destinations: const [
+            destinations: [
               NavigationDestination(
-                icon: Icon(Icons.home_outlined),
-                selectedIcon: Icon(Icons.home),
-                label: 'Aktuell',
+                icon: const Icon(Icons.home_outlined),
+                selectedIcon: const Icon(Icons.home),
+                label: S.of(context).tabCurrent,
               ),
               NavigationDestination(
-                icon: Icon(Icons.inventory_2_outlined),
-                selectedIcon: Icon(Icons.inventory_2),
-                label: 'Archiv',
+                icon: const Icon(Icons.inventory_2_outlined),
+                selectedIcon: const Icon(Icons.inventory_2),
+                label: S.of(context).tabArchive,
               ),
             ],
           ),
@@ -191,11 +196,11 @@ class _HomeScreenState extends State<HomeScreen> {
     final open = surveys.where((m) => m.needsAnswer).length;
     return _HubTile(
       icon: Icons.help_outline,
-      title: 'Umfragen der KVB',
+      title: S.of(context).surveys,
       compact: true,
       badge: open,
       highlight: open > 0,
-      empty: _loadingOr(messages, 'Keine Umfragen.'),
+      empty: _loadingOr(messages, S.of(context).noSurveys),
       items: [
         for (final m in surveys)
           _HubItem(
@@ -215,8 +220,8 @@ class _HomeScreenState extends State<HomeScreen> {
     final infos = messages?.messagesOf(MessageKind.info) ?? const [];
     return _HubTile(
       icon: Icons.campaign_outlined,
-      title: 'Meldungen der KVB',
-      empty: _loadingOr(messages, 'Keine Meldungen.'),
+      title: S.of(context).messages,
+      empty: _loadingOr(messages, S.of(context).noMessages),
       items: [
         for (final m in infos) _HubItem(text: m.title, time: m.sentAt),
       ],
@@ -228,14 +233,18 @@ class _HomeScreenState extends State<HomeScreen> {
     final open = _disruptions.open;
     return _HubTile(
       icon: Icons.report_problem_outlined,
-      title: 'Störungen',
+      title: S.of(context).disruptions,
       compact: true,
       badge: open.length,
-      empty: _disruptions.errorMessage ?? 'Keine offenen Störungen.',
+      empty: _disruptions.errorMessage == null
+          ? S.of(context).noOpenDisruptions
+          : S.of(context).error(_disruptions.errorMessage!),
       items: [
         for (final d in open)
           _HubItem(
-            text: d.note == null ? d.kind.label : '${d.kind.label} – ${d.note}',
+            text: d.note == null
+                ? S.of(context).kind(d.kind)
+                : '${S.of(context).kind(d.kind)} – ${d.note}',
             time: d.reportedAt,
             leading: d.kind.icon,
           ),
@@ -246,7 +255,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   String _loadingOr(MessagesController? messages, String empty) =>
       messages != null && messages.isLoading && messages.messages.isEmpty
-          ? 'Wird geladen …'
+          ? S.of(context).loading
           : empty;
 }
 
@@ -339,7 +348,7 @@ class _HubTile extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               if (compact)
-                _compactBody(text, scheme)
+                _compactBody(context, text, scheme)
               else
                 Expanded(
                 child: items.isEmpty
@@ -373,7 +382,7 @@ class _HubTile extends StatelessWidget {
     );
   }
 
-  Widget _compactBody(TextTheme text, ColorScheme scheme) {
+  Widget _compactBody(BuildContext context, TextTheme text, ColorScheme scheme) {
     if (items.isEmpty) {
       return Padding(
         padding: const EdgeInsets.only(left: 38, top: 2, bottom: 6),
@@ -392,7 +401,7 @@ class _HubTile extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(left: 38, bottom: 4),
             child: Text(
-              '+ $hidden weitere',
+              S.of(context).more(hidden),
               style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
             ),
           ),

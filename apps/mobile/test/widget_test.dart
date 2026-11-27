@@ -49,6 +49,32 @@ void main() {
     expect(find.text('Geöffnet'), findsNothing);
   });
 
+  testWidgets('Sprache umschalten: DE → EN, auch nach dem Login',
+      (tester) async {
+    await tester.pumpWidget(buildApp());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('DE'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sign in'), findsOneWidget);
+    expect(find.text('Demo login: praxis / praxis'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextFormField).at(0), 'praxis');
+    await tester.enterText(find.byType(TextFormField).at(1), 'praxis');
+    await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('KVB surveys'), findsOneWidget);
+    expect(find.text('KVB messages'), findsOneWidget);
+    expect(find.text('Report disruption'), findsOneWidget);
+    expect(find.text('Archive'), findsOneWidget);
+
+    // Zurück auf Deutsch.
+    await tester.tap(find.text('EN'));
+    await tester.pumpAndSettle();
+    expect(find.text('Störung melden'), findsOneWidget);
+  });
+
   testWidgets('Falsches Passwort zeigt Fehlermeldung', (tester) async {
     await tester.pumpWidget(buildApp());
     await tester.pumpAndSettle();
