@@ -124,7 +124,7 @@ class MessageApiTest {
 
     @Test
     void servesSecurityHeaders() {
-        given().when().get("/v2/").then().statusCode(200)
+        given().when().get("/").then().statusCode(200)
                 .header("X-Content-Type-Options", "nosniff")
                 .header("X-Frame-Options", "DENY");
     }

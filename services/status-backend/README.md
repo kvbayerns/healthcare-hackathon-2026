@@ -1,12 +1,33 @@
 # Status Backend (Quarkus)
 
 Quarkus starter service under `services/status-backend/` providing:
-- Static status dashboard served at `/` (`src/main/resources/META-INF/resources/index.html`)
-- REST endpoints at `/api/status` (`GET` list, `POST` create) and `/hello`
+- KVB dashboard (static, served by Quarkus):
+  - `/`: KVB dashboard (live crisis map, range targeting, statistics, dark mode); old `/v2/` links redirect here
+  - `/starter.html`: the original starter status form
+- REST API per [`contracts/openapi.yaml`](../../contracts/openapi.yaml) and
+  [`contracts/mobile-api.md`](../../contracts/mobile-api.md): `/api/status`,
+  `/api/practice/messages` (app), `/api/kvb/messages` (dashboard)
 - OpenAPI / Swagger UI (`/q/openapi`, `/q/swagger-ui`) and MicroProfile Health (`/q/health`)
 - Database access via Hibernate ORM with Panache:
   - **Local dev/test (`%dev`, `%test`)**: in-memory H2
   - **Container (`%prod`)**: PostgreSQL
+
+## KVB dashboard
+
+Open <http://localhost:8080/> after starting the backend (`./mvnw quarkus:dev`,
+Java 21+). Deep link to the crisis map: `/#live`. The original client mockup is kept for reference in `docs/crisisconnect/`.
+
+- **Data:** practice locations and specialties are real (OpenStreetMap, ODbL) and
+  the 96 districts are real; names and availability are fictional. Rebuild with
+  `scripts/build_bavaria_data.py` (usage in the file header).
+- **App link:** campaigns sent from the dashboard reach the practice app via
+  `/api/kvb/messages`; app status reports and answers appear live. The app's demo
+  practice "Praxis Dr. Huber" is pinned to Regensburg in `api.js` (`DEMO_LINKS`).
+- **Files:** `index.html` (page shell), `app.js`/`app.css` (core logic from the mockup), `crisis.js` (live map),
+  `compose.js` (send message / status request), `stats.js` (statistics),
+  `api.js` (backend bridge), `v2/` (KVB theme, navigation, command palette), `data/bavaria.js`.
+- **Needs internet** for map tiles, fonts and the MapLibre library (pinned with
+  SRI hashes). No authentication yet: synthetic data and trusted networks only.
 
 ## Local Docker demo
 
