@@ -28,12 +28,12 @@ void main() {
         timeout: const Duration(seconds: 20));
 
     await tester.tap(find.text('Störung melden'));
-    await _waitFor(tester, find.text('Strom'));
-    await tester.tap(find.text('Strom'));
+    await _waitFor(tester, find.text('Stromausfall'));
+    await tester.tap(find.text('Stromausfall'));
     await tester.pump();
     await tester.tap(find.text('An die KVB senden'));
 
-    await _waitFor(tester, find.text('Störung „Strom“ an die KVB gemeldet.'));
+    await _waitFor(tester, find.text('Störung „Stromausfall“ an die KVB gemeldet.'));
   });
 }
 

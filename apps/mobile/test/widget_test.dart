@@ -27,7 +27,7 @@ void main() {
   Future<void> reportPower(WidgetTester tester) async {
     await tester.tap(find.text('Störung melden'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Strom'));
+    await tester.tap(find.text('Stromausfall'));
     await tester.pump();
     await tester.tap(find.text('An die KVB senden'));
     await tester.pumpAndSettle();
@@ -98,9 +98,9 @@ void main() {
 
     await reportPower(tester);
 
-    expect(find.text('Störung „Strom“ an die KVB gemeldet.'), findsOneWidget);
+    expect(find.text('Störung „Stromausfall“ an die KVB gemeldet.'), findsOneWidget);
     // Neuester Eintrag in der Kachel „Störungen“.
-    expect(find.text('Strom'), findsOneWidget);
+    expect(find.text('Stromausfall'), findsOneWidget);
     expect(find.text('Keine offenen Störungen.'), findsNothing);
   });
 
@@ -129,7 +129,7 @@ void main() {
     await tester.tap(find.text('Ja, behoben'));
     await tester.pumpAndSettle();
 
-    expect(find.text('„Strom“ als behoben gemeldet.'), findsOneWidget);
+    expect(find.text('„Stromausfall“ als behoben gemeldet.'), findsOneWidget);
     expect(find.text('Behoben'), findsNothing);
     expect(find.text('Keine offenen Störungen.'), findsOneWidget);
 
@@ -138,7 +138,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Archiv'));
     await tester.pumpAndSettle();
-    expect(find.text('Strom'), findsOneWidget);
+    expect(find.text('Stromausfall'), findsOneWidget);
     expect(find.textContaining('Störung behoben'), findsOneWidget);
   });
 

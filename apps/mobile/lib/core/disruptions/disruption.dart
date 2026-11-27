@@ -3,24 +3,31 @@ import 'package:meta/meta.dart';
 import '../auth/auth_service.dart';
 
 /// Art der Störung, die eine Praxis an die KVB meldet.
+///
+/// Gleiche Arten und Schlüssel wie „New incident“ im KVB-Dashboard
+/// (`TYPES` in services/status-backend/.../crisis.js).
 enum DisruptionKind {
-  power('STROM', 'Strom'),
-  water('WASSER', 'Wasser'),
-  it('IT', 'IT / Telefon'),
-  staff('PERSONAL', 'Personal'),
-  material('MATERIAL', 'Material'),
-  other('SONSTIGES', 'Sonstiges');
+  flood('flood', 'Hochwasser'),
+  power('power', 'Stromausfall'),
+  storm('storm', 'Unwetter'),
+  fire('fire', 'Waldbrand'),
+  epidemic('epidemic', 'Epidemie'),
+  comms('comms', 'Telefon-/Internetausfall'),
+  chemical('chemical', 'Chemieunfall'),
+  defence('defence', 'Zivilschutz / Krieg'),
+  other('other', 'Sonstiges');
 
   const DisruptionKind(this.wire, this.label);
 
-  /// Wert im JSON (`kind`).
+  /// Schlüssel wie im Dashboard (`flood`, `power`, …).
   final String wire;
 
-  /// Beschriftung in der App.
+  /// Deutsche Bezeichnung wie im Dashboard; geht im Text an die KVB.
+  /// In der App wird über `S.kind()` übersetzt.
   final String label;
 
   static DisruptionKind fromWire(Object? value) {
-    final text = value?.toString().toUpperCase().trim();
+    final text = value?.toString().toLowerCase().trim();
     for (final kind in values) {
       if (kind.wire == text) return kind;
     }
