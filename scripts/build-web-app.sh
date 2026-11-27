@@ -11,7 +11,7 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 target="$root/services/status-backend/src/main/resources/META-INF/resources/app"
 
-cd "$root/apps/mobile"
+cd "$root/CrisisConnect-App/apps/mobile"
 flutter build web --release \
   --base-href /app/ \
   --dart-define=API_BASE_URL=/ \

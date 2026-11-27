@@ -848,9 +848,9 @@ components:
           maxLength: 200
         password:
           type: string
-          minLength: 10
+          minLength: 4
           maxLength: 200
-          description: Optional; a random one is generated if omitted
+          description: Optional; a random one is generated if omitted. Minimum 10 characters by default, or 4 when the local-only short-password demo is enabled.
     CreatedAccount:
       type: object
       required: [username, practiceName, password]

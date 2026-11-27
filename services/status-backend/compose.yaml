@@ -22,8 +22,11 @@ services:
       DB_URL: jdbc:postgresql://db:5432/insthealthcom
       DB_USERNAME: local_demo
       DB_PASSWORD: ${LOCAL_POSTGRES_PASSWORD:?Set LOCAL_POSTGRES_PASSWORD in .env}
+      # Local demo only. Never enable short passwords in a real deployment.
+      INSTHEALTHCOM_DEMO_ALLOW_SHORT_PASSWORDS: "true"
     ports:
       - "127.0.0.1:${LOCAL_HTTP_PORT:-8080}:8080"
+      - "${LOCAL_HTTP_HOST:-127.0.0.1}:${LOCAL_HTTP_PORT:-8080}:8080"
 
 volumes:
   postgres-data:

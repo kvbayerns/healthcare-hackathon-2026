@@ -1,17 +1,17 @@
 # CrisisConnect – Practice app: start here
 
-Latest app version (27.11.2026, branch `feature/app-docs-server-field`, PR #14).
+The practice app lives in `CrisisConnect-App/apps/mobile/` in this repository.
 
-Requirements: Flutter 3.50+ (Dart 3.14), Xcode for iOS, Python 3 for the mock backend.
+Requirements: Flutter with Dart 3.13.7 or later (see `pubspec.yaml`), and Xcode for iOS.
+From the repository root:
 
 ```bash
-cd apps/mobile
+cd CrisisConnect-App/apps/mobile
 flutter pub get          # pubspec.lock is included: same package versions as ours
 flutter test             # should be green
-python3 tool/mock_server.py      # terminal 1: mock backend on :8080
-flutter run                      # terminal 2: login praxis / praxis, Server-Adresse localhost:8080
+flutter run              # offline: login praxis / praxis, leave Server-Adresse empty
 ```
 
-Everything else (real backend, iPhone install, endpoints, code map): `apps/mobile/README.md`.
-API contract: `contracts/openapi.yaml`. Requirements of the app: `contracts/mobile-requirements.md`.
+Everything else (backend login, iPhone install, endpoints, code map): [app README](apps/mobile/README.md).
+Canonical API contract: [openapi.yaml](../contracts/openapi.yaml). Requirements: [mobile-requirements.md](../contracts/mobile-requirements.md).
 Source of truth is GitHub: hackathon-white-fish-26/challenge-02-kv-bayern.

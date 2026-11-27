@@ -1,10 +1,15 @@
 # CrisisConnect – Practice app: full rebuild guide
 
-This one file contains **everything** to rebuild the latest version of the practice app
+> **Historical snapshot:** This document preserves the app and paths as they
+> were at commit `6bf5b80`; its embedded source and `apps/mobile` paths are
+> not the current repository layout. The maintained app is now at
+> [`CrisisConnect-App/apps/mobile/`](../CrisisConnect-App/apps/mobile/README.md).
+
+This one file contains **everything** to rebuild the snapshot version of the practice app
 (Flutter) from scratch, 1:1 and run it against the backend on your computer: setup, every source file, tests, platform settings and how to
 connect it to the backend.
 
-- Source: repo `hackathon-white-fish-26/challenge-02-kv-bayern`, folder `apps/mobile`
+- Source at that commit: repo `hackathon-white-fish-26/challenge-02-kv-bayern`, folder `apps/mobile`
 - Version: `main` at commit 6bf5b80 Merge pull request #16 from hackathon-white-fish-26/bugfix/database (2026-11-27)
 - Generated: 2026-11-27. All code below is copied from the files, not retyped.
 

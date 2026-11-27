@@ -5,7 +5,7 @@ one Git repository while keeping their code and release concerns separated.
 
 ## Component boundaries
 
-- `apps/mobile/`: Flutter UI, platform code, and client tests.
+- `CrisisConnect-App/apps/mobile/`: Flutter UI, platform code, and client tests.
 - `services/status-backend/`: Quarkus API, backend tests, and the dashboard
   while the backend serves it as a static resource.
 - `contracts/`: the canonical API contract shared by the client and backend.
@@ -20,5 +20,5 @@ agree on and update the contract first, then implement the matching changes in
 the client and backend. Keep changes small and reviewable so integration stays
 green.
 
-This is a structural scaffold only: existing component code has not been
-moved, and the existing `docs/` and `presentation/` directories are retained.
+`CrisisConnect-App/contracts/` contains an older app-side snapshot; the root
+`contracts/` directory remains the canonical shared contract.

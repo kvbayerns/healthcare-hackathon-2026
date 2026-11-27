@@ -15,9 +15,9 @@ In situations of natural, medical or political crises, we - the associations of 
 
 **CrisisConnect** has two parts that talk to the same backend:
 
-- **Practice app** (Flutter, [`apps/mobile`](apps/mobile/README.md)): a practice reads KVB
+- **Practice app** (Flutter, [`CrisisConnect-App/apps/mobile`](CrisisConnect-App/apps/mobile/README.md)): a practice reads KVB
   messages, answers KVB surveys and reports a disruption, even when the office computers
-  are down. Start there: [how to run it and install it on a phone](apps/mobile/README.md).
+  are down. Start there: [how to run it and install it on a phone](CrisisConnect-App/apps/mobile/README.md).
 - **KVB dashboard** (web): a live map of Bavarian practices. When a practice reports a
   disruption, KVB staff see where it is, draw the affected area, and with one click ask
   every practice within a chosen radius *"Can you work?"*. Answers come back live and
@@ -74,19 +74,20 @@ so only share on a network you trust. macOS may ask to allow Java through the fi
 
 ## Connect the practice app
 
-With the dashboard running, start the app against it. It keeps its demo login
-(`praxis` / `praxis` = "Praxis Dr. Huber", shown in Regensburg on the map):
+With the dashboard running, start the app against it. Create a practice account
+with `POST /api/kvb/accounts` in the [API docs](http://localhost:8080/q/swagger-ui)
+and use those credentials for backend login:
 
 ```bash
-cd apps/mobile
+cd CrisisConnect-App/apps/mobile
 flutter pub get
 flutter run --dart-define=API_BASE_URL=http://localhost:8080/ --dart-define=MESSAGES_FROM_BACKEND=true
 ```
 
 Use `http://10.0.2.2:8080/` for the Android emulator, or the `--share` address for a real
 phone. A status request sent from the dashboard appears in the app; the app's answer and
-any *closed / limited* report appear on the dashboard live. Without the defines the app
-runs fully offline in demo mode. Details: [`apps/mobile/README.md`](apps/mobile/README.md).
+any disruption report can be sent to the backend. With an empty server address the app
+runs offline in demo mode (`praxis` / `praxis`). Details: [practice app README](CrisisConnect-App/apps/mobile/README.md).
 
 ## API contract
 
@@ -97,13 +98,13 @@ Change the contract first, then app and backend.
 
 | Who | Endpoints |
 |---|---|
-| Practice app | `POST /api/status`, `GET /api/practice/messages`, `POST /api/practice/messages/{id}/answers` |
+| Practice app | `POST /auth/login`, `GET /api/practice/messages`, `POST /api/practice/messages/{id}/answers`, `/api/practice/disruptions` |
 | KVB dashboard | `GET /api/status`, `POST/GET /api/kvb/messages`, `GET /api/kvb/messages/{id}/answers` |
 
 ## Repository structure
 
 ```text
-apps/mobile/                  Flutter practice app
+CrisisConnect-App/apps/mobile/ Flutter practice app
 services/status-backend/      Quarkus API + KVB dashboard (static files in src/main/resources/META-INF/resources)
 contracts/                    Shared API contract (OpenAPI + decisions)
 docs/                         Challenge docs, handover spec, crisis-map concept
@@ -122,7 +123,7 @@ More on the backend (tests, Docker + PostgreSQL setup, dashboard files):
   snapshot 27 Nov 2026), and so are the 96 Bavarian districts. **Names, doctors and
   availability are fictional.** OSM covers about 7,200 of KVB's 17,000+ practices.
 - No patient data. Never commit real personal data, credentials or tokens.
-- **No authentication yet** (agreed in the contract): demo on trusted networks only.
+- The KVB dashboard and administrative endpoints are not authenticated; demo on trusted networks only.
 
 ## Demo
 

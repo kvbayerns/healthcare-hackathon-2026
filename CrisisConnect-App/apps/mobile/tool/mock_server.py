@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
 """Mock of the KVB status backend for developing and debugging the practice app.
 
-Implements every endpoint of contracts/openapi.yaml with the same fields, status codes
-and validation, plus:
+Implements the older status and message endpoints, not the current login or
+disruption APIs, plus:
   * data is saved to a JSON file and survives restarts (the real dev backend forgets it)
   * every request and response is printed, so you see exactly what the app sends
   * /mock/... endpoints to inspect, reset, seed and block a practice (test the 401 logout)
 
 No packages needed (Python 3.8+ standard library; macOS python3 is enough).
 
-    python3 apps/mobile/tool/mock_server.py                  # port 8080, all interfaces
-    python3 apps/mobile/tool/mock_server.py --port 8081 --data /tmp/mock.json
+    python3 CrisisConnect-App/apps/mobile/tool/mock_server.py                  # port 8080, all interfaces
+    python3 CrisisConnect-App/apps/mobile/tool/mock_server.py --port 8081 --data /tmp/mock.json
 
-The app: type the printed address into "Server-Adresse" on the login screen.
+This legacy mock cannot serve the current app's backend login.
 """
 
 from __future__ import annotations

@@ -9,6 +9,7 @@ import jakarta.transaction.Transactional;
 import jakarta.ws.rs.BadRequestException;
 import jakarta.ws.rs.NotFoundException;
 import jakarta.ws.rs.core.Response;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 import java.time.Instant;
 import java.util.List;
@@ -18,6 +19,9 @@ import java.util.List;
  * shortcut: like all /api/kvb endpoints there is no KVB staff login yet; protect before real use.
  */
 public class AccountsResource implements AccountsApi {
+
+    @ConfigProperty(name = "insthealthcom.demo.allow-short-passwords", defaultValue = "false")
+    boolean allowShortDemoPasswords;
 
     @Override
     public Response listAccounts() {
@@ -35,8 +39,9 @@ public class AccountsResource implements AccountsApi {
         }
         String practice = Input.text(req.getPracticeName(), "practiceName", Input.NAME_MAX, true);
         String password = req.getPassword() == null || req.getPassword().isBlank() ? Passwords.generate() : req.getPassword();
-        if (password.length() < 10 || password.length() > 200) {
-            throw new BadRequestException("password: 10-200 characters");
+        int minPasswordLength = allowShortDemoPasswords ? 4 : 10;
+        if (password.length() < minPasswordLength || password.length() > 200) {
+            throw new BadRequestException("password: " + minPasswordLength + "-200 characters");
         }
         PracticeAccount a = PracticeAccount.byUsername(username);
         if (a == null) {

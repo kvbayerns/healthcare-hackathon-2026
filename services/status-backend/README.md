@@ -80,6 +80,9 @@ curl -f http://localhost:8080/api/status
 The production-profile database is seeded at every backend start. **All
 previous demo data is deleted on restart**, even though the Docker volume
 remains. This includes mobile reports, messages and survey answers.
+The localhost-only Compose setup permits four-character passwords for the demo.
+Other deployments require at least ten characters by default. Short passwords
+are insecure; never enable this demo setting outside a trusted local environment.
 Stop containers without deleting data with `docker compose stop`; start them
 again with `docker compose up -d`. To remove the containers while retaining the
 volume, use `docker compose down`. Deleting the volume permanently deletes the
@@ -87,8 +90,12 @@ demo data; do so only when that data is no longer needed.
 
 If port 8080 is already in use, set `LOCAL_HTTP_PORT` in `.env`, for example
 `LOCAL_HTTP_PORT=8081`, and use that port in the URLs above. This setup is
-localhost-only; another device cannot reach the API without an explicit network
-and security decision.
+localhost-only by default. To allow another device on a trusted network, set
+`LOCAL_HTTP_HOST` to this machine's network IP when starting Compose, e.g.
+`LOCAL_HTTP_HOST=192.168.1.20 docker compose up -d`. This exposes the
+unauthenticated dashboard and API, including short demo passwords, to that
+network. Never use real data or expose this setup to the public internet. A
+backend restart resets all demo data, including accounts.
 
 ## Local development
 

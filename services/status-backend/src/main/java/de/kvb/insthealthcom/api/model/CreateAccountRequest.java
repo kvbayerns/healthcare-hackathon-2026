@@ -67,7 +67,7 @@ public class CreateAccountRequest   {
   }
 
   /**
-   * Optional; a random one is generated if omitted
+   * Optional; a random one is generated if omitted. Minimum 10 characters by default, or 4 when the local-only short-password demo is enabled.
    **/
   public CreateAccountRequest password(String password) {
     this.password = password;
@@ -76,7 +76,7 @@ public class CreateAccountRequest   {
 
   
   @JsonProperty("password")
-   @Size(min=10,max=200)public String getPassword() {
+   @Size(min=4,max=200)public String getPassword() {
     return password;
   }
 

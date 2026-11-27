@@ -13,21 +13,23 @@ There is **no open/limited/closed button**. The KVB asks "Are you open?" as a su
 No answer = unknown, never "all fine".
 
 The UI is German by default and can be switched to English (top right, `DE`/`EN`).
+Unless stated otherwise, commands below start at the repository root.
 
 ## 1. Try it in 2 minutes (no backend)
 
 ```bash
-cd apps/mobile
+cd CrisisConnect-App/apps/mobile
 flutter pub get
 flutter run            # pick a device, e.g. the iOS simulator or Chrome
 ```
 
-Demo login: **`praxis` / `praxis`** (practice "Praxis Dr. Huber"). `admin` / `admin` also works.
+With an empty server address, demo login is **`praxis` / `praxis`** (practice
+"Praxis Dr. Huber"); `admin` / `admin` also works offline.
 Without a backend the app shows demo messages; a demo survey appears after 15 seconds.
 
 ## 2. Connect it to the dashboard / backend
 
-Start the backend (Java 21, see the [root README](../../README.md)):
+Start the backend (Java 21, see the [root README](../../../README.md)):
 
 ```bash
 ./scripts/run-dashboard.sh --share      # prints e.g. http://10.39.0.135:8080/
@@ -40,14 +42,16 @@ Then start the app so that it talks to it:
 ./scripts/run-app.sh
 
 # any device: set the address at build time
-cd apps/mobile
+cd CrisisConnect-App/apps/mobile
 flutter run --dart-define=API_BASE_URL=http://<backend-host>:8080/ \
             --dart-define=MESSAGES_FROM_BACKEND=true
 ```
 
 Or **type the address on the login screen** (field "Server-Adresse"):
 `10.39.0.135` becomes `http://10.39.0.135:8080/`. Empty field = demo mode.
-No rebuild is needed when the laptop's IP changes.
+No rebuild is needed when the laptop's IP changes. A nonempty server address
+uses backend login, not the offline demo credentials. Create a practice account
+with `POST /api/kvb/accounts` in the backend's Swagger UI first.
 
 Test it: in the dashboard open **Message Campaigns → New message**, choose
 **"App practice: Praxis Dr. Huber"** as centre. The message shows up in the app within
@@ -57,18 +61,19 @@ Test it: in the dashboard open **Message Campaigns → New message**, choose
 |---|---|
 | `API_BASE_URL` | Backend address (practice messages, surveys, disruptions) |
 | `MESSAGES_FROM_BACKEND=true` (or `PRACTICE_API=true`) | Use the backend instead of demo data. Needs `API_BASE_URL` |
-| `AUTH_BASE_URL` | Real login server. Empty = demo login |
+| `AUTH_BASE_URL` | Fixed login server; if empty, the server address field selects backend or offline demo login |
 
 ## 2b. Mock backend (no Java, data is saved, every request is logged)
 
-For developing and debugging the app without the real backend:
+The legacy mock is useful for inspecting its older API without the real backend:
 
 ```bash
-python3 apps/mobile/tool/mock_server.py          # port 8080; --port 8081 if 8080 is busy
+python3 CrisisConnect-App/apps/mobile/tool/mock_server.py  # port 8080; --port 8081 if 8080 is busy
 ```
 
-- Same endpoints, fields, status codes and validation as `contracts/openapi.yaml`.
-- Data is saved in `apps/mobile/tool/mock_server_data.json` and survives restarts.
+- Implements the older status and message endpoints, not the current login or disruption APIs;
+  it cannot currently be used as the login backend for this app.
+- Data is saved in `CrisisConnect-App/apps/mobile/tool/mock_server_data.json` and survives restarts.
 - Prints every request the app sends and the answer (add `--verbose` to also see the 5 s polling).
 - Prints the address to type into "Server-Adresse" on the phone.
 - Debug helpers: `GET /mock/state` (all data), `POST /mock/reset`, `POST /mock/seed`,
@@ -85,14 +90,14 @@ The real backend stays the reference: test against it before a demo.
 
 ## 3. Install on a real iPhone
 
-1. `open apps/mobile/ios/Runner.xcworkspace`, select target **Runner → Signing & Capabilities**,
+1. `open CrisisConnect-App/apps/mobile/ios/Runner.xcworkspace`, select target **Runner → Signing & Capabilities**,
    tick *Automatically manage signing*, choose your **Team** (a free Apple ID works).
    If the bundle id is taken, change it, e.g. `de.kvb.kvbStatusApp.<yourname>`.
 2. Plug in the iPhone, trust the computer, enable *Developer Mode* (Settings → Privacy & Security).
 3. Find the Mac's local name: `scutil --get LocalHostName` (e.g. `seong-macbook-14`).
 4. Run a **release** build (it keeps running without the cable):
    ```bash
-   cd apps/mobile
+   cd CrisisConnect-App/apps/mobile
    flutter devices                                  # copy the iPhone id
    flutter run --release -d <iphone-id> \
      --dart-define=API_BASE_URL=http://<LocalHostName>.local:8080/ \
@@ -106,23 +111,29 @@ The real backend stays the reference: test against it before a demo.
 iOS only allows plain `http` to local addresses (`.local` names, simulator). For anything
 else use HTTPS.
 
+The current Android release manifest does not declare the `INTERNET` permission;
+the release APK cannot reach a backend without further configuration. The debug
+manifest enables network access and local cleartext HTTP for development.
+
 ## How the app talks to the backend
 
-Identity is the practice name (no auth yet): header `X-Practice-Name` (URL-encoded).
+The app sends a URL-encoded `X-Practice-Name` header and, after backend login,
+an `Authorization: Bearer` token. Backend access rules are described in the
+canonical contract.
 
 | App action | Endpoint |
 |---|---|
 | Fetch messages and surveys (polled every 5 s) | `GET /api/practice/messages` |
 | Answer a survey | `POST /api/practice/messages/{id}/answers` `{ "answer": "…" }` |
-| Report a disruption | `POST /api/status` → `LIMITED`, message `Störung: <type> – <note>` |
-| Mark a disruption resolved | `POST /api/status` → `OPERATIONAL` ("Störung behoben: …") |
+| Report a disruption | `POST /api/practice/disruptions` |
+| Mark a disruption resolved | `POST /api/practice/disruptions/{id}/resolve` |
 
 If the server answers `401`, the app signs out (planned: KVB blocks a practice).
 Disruption types are the same as in the dashboard: Hochwasser, Stromausfall, Unwetter,
 Waldbrand, Epidemie, Telefon-/Internetausfall, Chemieunfall, Zivilschutz / Krieg, Sonstiges.
-Full contract: [`contracts/mobile-api.md`](../../contracts/mobile-api.md),
-[`contracts/openapi.yaml`](../../contracts/openapi.yaml). What the app needs from the API:
-[`contracts/mobile-requirements.md`](../../contracts/mobile-requirements.md).
+Full contract: [`contracts/mobile-api.md`](../../../contracts/mobile-api.md),
+[`contracts/openapi.yaml`](../../../contracts/openapi.yaml). What the app needs from the API:
+[`contracts/mobile-requirements.md`](../../../contracts/mobile-requirements.md).
 
 ## Screens
 
@@ -163,7 +174,7 @@ To change an endpoint, edit the matching `http_*.dart` file; the screens do not 
 ## Tests
 
 ```bash
-cd apps/mobile
+cd CrisisConnect-App/apps/mobile
 flutter analyze
 flutter test
 ```
@@ -178,7 +189,7 @@ flutter test integration_test/backend_flow_test.dart -d <device> \
 ## Not built yet
 
 - Blocking a practice or a device from the dashboard (the app already signs out on `401`)
-- Keeping the login permanently on the device (Keychain) and real authentication
+- Secure storage for the persisted login token (Keychain/Keystore); the current app uses shared preferences
 - Push notifications (today: polling every 5 s while the app is open)
 - Offline queue, map with the practice's own location
 - Optional web build (`scripts/build-web-app.sh`): **untested**, not part of the demo

@@ -35,7 +35,7 @@ const api = { online: false, busy: false };
 const since = () => state.apiSince || (state.apiSince = new Date(Date.now() - 864e5).toISOString());
 const localIso = iso => { const d = new Date(iso); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16); };
 const hhmm = iso => new Date(iso).toTimeString().slice(0, 5);
-// App disruption format (apps/mobile http_disruption_service.dart): "Störung: Stromausfall – note" / "Störung behoben: Stromausfall".
+// App disruption format (CrisisConnect-App/apps/mobile http_disruption_service.dart): "Störung: Stromausfall – note" / "Störung behoben: Stromausfall".
 function disruption(msg) {
   const m = /^Störung( behoben)?: ([^–.]+?)(?:\.|\s+–\s+|$)(.*)$/s.exec(msg || '');
   return m ? { resolved: !!m[1], type: CC.typeByLabel(m[2].trim()) || 'other', label: m[2].trim(), note: m[3].trim() } : null;

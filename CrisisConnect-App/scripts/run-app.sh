@@ -2,7 +2,7 @@
 # Start the practice app on the iOS simulator, connected to the local backend.
 #   ./scripts/run-app.sh            uses the simulator that is already running
 #   ./scripts/run-app.sh <device>   e.g. a device id from `flutter devices`
-# Start the backend first: ./scripts/run-dashboard.sh
+# From the repository root, start the backend first: ./scripts/run-dashboard.sh
 set -euo pipefail
 cd "$(dirname "$0")/../apps/mobile"
 

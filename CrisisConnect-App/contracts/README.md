@@ -1,10 +1,10 @@
-# Shared contracts
+# App contract snapshot
 
-Place the API contract shared by the mobile client and backend here (for
-example, an OpenAPI document). Agree on contract changes before implementing
-them on both sides, and keep one canonical version to avoid drift.
+These files are an older app-side snapshot. The canonical contract shared by the
+mobile client and backend is in the repository's root [`contracts/`](../../contracts/)
+directory. Agree on changes there before implementing them on both sides.
 
 - [`openapi.yaml`](openapi.yaml): OpenAPI 3.0 contract.
 - [`mobile-api.md`](mobile-api.md): background, rules and open points (German).
 
-Change both together.
+Check the canonical contract for current behavior; this snapshot may differ.
