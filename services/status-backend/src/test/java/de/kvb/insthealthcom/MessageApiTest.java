@@ -94,6 +94,14 @@ class MessageApiTest {
         post("{\"type\":\"INFO\",\"title\":\"" + "x".repeat(121) + "\"}").then().statusCode(400);
         post("{\"type\":\"INFO\",\"title\":\"x\",\"recipients\":[]}").then().statusCode(400);
         post("{\"type\":\"INFO\",\"title\":\"x\",\"target\":{\"lat\":49,\"lon\":12,\"radiusKm\":-1}}").then().statusCode(400);
+        post("{\"type\":\"INFO\"}").then().statusCode(400);
+        post("{\"title\":\"x\"}").then().statusCode(400);
+        post("{\"type\":\"INFO\",\"title\":\"   \"}").then().statusCode(400);
+        post("{\"type\":\"INFO\",\"title\":\"x\",\"recipients\":[null]}").then().statusCode(400);
+        post("{\"type\":\"INFO\",\"title\":\"x\",\"target\":{\"lat\":91,\"lon\":12,\"radiusKm\":1}}").then().statusCode(400);
+        post("{\"type\":\"INFO\",\"title\":\"x\",\"target\":{\"lat\":49,\"lon\":12}}").then().statusCode(400);
+        post("null").then().statusCode(400);
+        given().contentType(ContentType.JSON).when().post("/api/status").then().statusCode(400);
         given().when().get("/api/practice/messages").then().statusCode(400);
         given().header("X-Practice-Name", "%E0%A4%A").when().get("/api/practice/messages").then().statusCode(400);
     }
@@ -110,6 +118,7 @@ class MessageApiTest {
                 .then().statusCode(200).body("practiceName", hasItem(HUBER));
         given().queryParam("since", "2999-01-01T00:00:00Z").when().get("/api/status")
                 .then().statusCode(200).body("size()", is(0));
+        given().queryParam("since", "").when().get("/api/status").then().statusCode(200).body("practiceName", hasItem(HUBER));
         given().queryParam("since", "yesterday").when().get("/api/status").then().statusCode(400);
     }
 
