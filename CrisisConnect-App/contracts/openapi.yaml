@@ -1,0 +1,418 @@
+openapi: 3.0.3
+info:
+  title: KVB Status-Backend API
+  version: 0.1.0
+  description: |
+    Contract between the practice app, the KVB dashboard and the status backend.
+    Derived from `mobile-api.md`.
+
+    **No authentication yet.** A practice identifies itself with `practiceName` or the
+    `X-Practice-Name` header (URL-encoded). This is spoofable on purpose and will be
+    replaced by a per-device token. Once tokens exist, a revoked token yields `401` on every call.
+
+    Only the KVB sees all practices: `GET /api/status` and `/api/kvb/...` are for the
+    dashboard, `/api/practice/...` for the practice app. The app never calls `GET /api/status`.
+
+    Timestamps are ISO 8601 in UTC. A practice with no report is "unknown", never open.
+
+    Error responses have no defined body.
+servers:
+  - url: http://localhost:8080
+    description: Local development
+security: []
+tags:
+  - name: status
+    description: Practice status reports
+  - name: kvb
+    description: KVB dashboard only
+  - name: practice
+    description: Practice app only
+
+paths:
+  /api/status:
+    get:
+      tags: [status]
+      operationId: listStatus
+      summary: All status reports, newest first (KVB dashboard only)
+      parameters:
+        - name: since
+          in: query
+          description: Only reports newer than this instant (for polling).
+          schema:
+            type: string
+            format: date-time
+          example: "2026-11-27T10:15:00Z"
+      responses:
+        "200":
+          description: Status reports
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PracticeStatus"
+        "400":
+          description: "`since` is not an ISO 8601 instant"
+    post:
+      tags: [status]
+      operationId: createStatus
+      summary: Report a practice status (practice app)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateStatusRequest"
+            example:
+              practiceName: Praxis Dr. Huber
+              status: LIMITED
+              message: optional
+      responses:
+        "201":
+          description: Report stored
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PracticeStatus"
+        "400":
+          description: Missing or invalid field
+
+  /api/kvb/messages:
+    get:
+      tags: [kvb]
+      operationId: listKvbMessages
+      summary: All sent messages, newest first, with answer counts
+      responses:
+        "200":
+          description: Sent messages
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MessageSummary"
+    post:
+      tags: [kvb]
+      operationId: createKvbMessage
+      summary: Send an info message or survey
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateMessageRequest"
+            example:
+              type: SURVEY
+              title: Können Sie arbeiten?
+              body: Hochwasser im Raum Regensburg.
+              options: [Geöffnet, Eingeschränkt, Geschlossen]
+              recipients: [Praxis Dr. Huber, "Praxis Regensburg · 0042"]
+              target:
+                lat: 49.0134
+                lon: 12.1016
+                radiusKm: 3.5
+                label: Hochwasser – Regensburg
+      responses:
+        "201":
+          description: Message sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageSummary"
+        "400":
+          description: Missing or invalid field
+
+  /api/kvb/messages/{id}/answers:
+    get:
+      tags: [kvb]
+      operationId: getKvbMessageAnswers
+      summary: Answers to one message
+      parameters:
+        - $ref: "#/components/parameters/MessageId"
+      responses:
+        "200":
+          description: Answer report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnswerReport"
+              example:
+                id: "7"
+                recipients: 2
+                answered: 1
+                counts: { Geöffnet: 0, Eingeschränkt: 1, Geschlossen: 0 }
+                answers:
+                  - practiceName: Praxis Dr. Huber
+                    answer: Eingeschränkt
+                    answeredAt: "2026-11-27T12:41:03Z"
+                pending: ["Praxis Regensburg · 0042"]
+        "404":
+          description: Unknown message
+
+  /api/practice/messages:
+    get:
+      tags: [practice]
+      operationId: listPracticeMessages
+      summary: Messages addressed to this practice or to all, newest first
+      parameters:
+        - $ref: "#/components/parameters/PracticeName"
+      responses:
+        "200":
+          description: Inbox
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PracticeMessage"
+        "400":
+          description: "`X-Practice-Name` missing or invalid"
+
+  /api/practice/messages/{id}/answers:
+    post:
+      tags: [practice]
+      operationId: answerPracticeMessage
+      summary: Answer a survey (one answer per practice, shared by all its devices)
+      parameters:
+        - $ref: "#/components/parameters/MessageId"
+        - $ref: "#/components/parameters/PracticeName"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AnswerRequest"
+            example:
+              answer: Geöffnet
+      responses:
+        "200":
+          description: Existing answer changed
+        "201":
+          description: First answer stored
+        "400":
+          description: Invalid header, message is not a SURVEY, or answer is not one of its options
+        "404":
+          description: Unknown message, or not addressed to this practice
+
+components:
+  parameters:
+    MessageId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+      example: "7"
+    PracticeName:
+      name: X-Practice-Name
+      in: header
+      required: true
+      description: URL-encoded practice name; at most 200 characters after decoding.
+      schema:
+        type: string
+      example: Praxis%20Dr.%20Huber
+
+  schemas:
+    Status:
+      type: string
+      enum: [OPERATIONAL, LIMITED, CLOSED]
+    MessageType:
+      type: string
+      enum: [INFO, SURVEY]
+    CreateStatusRequest:
+      type: object
+      required: [practiceName, status]
+      properties:
+        practiceName:
+          type: string
+          minLength: 1
+          maxLength: 200
+        status:
+          $ref: "#/components/schemas/Status"
+        message:
+          type: string
+          maxLength: 255
+          nullable: true
+    PracticeStatus:
+      type: object
+      required: [id, practiceName, status, message, updatedAt]
+      properties:
+        id:
+          type: integer
+          format: int64
+        practiceName:
+          type: string
+        status:
+          $ref: "#/components/schemas/Status"
+        message:
+          type: string
+          nullable: true
+        updatedAt:
+          type: string
+          format: date-time
+    Target:
+      type: object
+      description: How the dashboard chose the recipients. Informational; `recipients` is authoritative.
+      required: [lat, lon, radiusKm]
+      properties:
+        lat:
+          type: number
+          format: double
+          minimum: -90
+          maximum: 90
+        lon:
+          type: number
+          format: double
+          minimum: -180
+          maximum: 180
+        radiusKm:
+          type: number
+          format: double
+          minimum: 0
+          exclusiveMinimum: true
+          maximum: 500
+        label:
+          type: string
+          maxLength: 120
+          nullable: true
+    CreateMessageRequest:
+      type: object
+      required: [type, title]
+      description: A SURVEY requires `options`; an INFO message must not have any.
+      properties:
+        type:
+          $ref: "#/components/schemas/MessageType"
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        body:
+          type: string
+          maxLength: 2000
+          nullable: true
+        options:
+          type: array
+          description: SURVEY only, 2 to 6 distinct values.
+          maxItems: 6
+          items:
+            type: string
+            minLength: 1
+            maxLength: 60
+        recipients:
+          type: array
+          nullable: true
+          description: Omit to send to all practices. The list is frozen at send time.
+          minItems: 1
+          maxItems: 20000
+          items:
+            type: string
+            minLength: 1
+            maxLength: 200
+        target:
+          $ref: "#/components/schemas/Target"
+    MessageSummary:
+      type: object
+      required: [id, type, title, body, sentAt, options, recipients, answered, target]
+      properties:
+        id:
+          type: string
+        type:
+          $ref: "#/components/schemas/MessageType"
+        title:
+          type: string
+        body:
+          type: string
+          nullable: true
+        sentAt:
+          type: string
+          format: date-time
+        options:
+          type: array
+          items:
+            type: string
+        recipients:
+          type: integer
+          nullable: true
+          description: Number of recipients; null = all practices.
+        answered:
+          type: integer
+          format: int64
+        target:
+          type: object
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/Target"
+    AnswerReport:
+      type: object
+      required: [id, recipients, answered, counts, answers, pending]
+      properties:
+        id:
+          type: string
+        recipients:
+          type: integer
+          nullable: true
+          description: Number of recipients; null = all practices.
+        answered:
+          type: integer
+          format: int64
+        counts:
+          type: object
+          description: Answer count per option.
+          additionalProperties:
+            type: integer
+            format: int64
+        answers:
+          type: array
+          description: Newest first.
+          items:
+            $ref: "#/components/schemas/AnswerRow"
+        pending:
+          type: array
+          nullable: true
+          description: Recipients that have not answered; null for messages sent to all. No answer never means closed.
+          items:
+            type: string
+    AnswerRow:
+      type: object
+      required: [practiceName, answer, answeredAt]
+      properties:
+        practiceName:
+          type: string
+        answer:
+          type: string
+        answeredAt:
+          type: string
+          format: date-time
+    PracticeMessage:
+      type: object
+      required: [id, type, title, body, sentAt, options, answer]
+      properties:
+        id:
+          type: string
+        type:
+          $ref: "#/components/schemas/MessageType"
+        title:
+          type: string
+        body:
+          type: string
+          nullable: true
+        sentAt:
+          type: string
+          format: date-time
+        options:
+          type: array
+          description: Empty for INFO.
+          items:
+            type: string
+        answer:
+          type: string
+          nullable: true
+          description: This practice's answer; null while open.
+    AnswerRequest:
+      type: object
+      required: [answer]
+      properties:
+        answer:
+          type: string
+          minLength: 1
+          maxLength: 60
