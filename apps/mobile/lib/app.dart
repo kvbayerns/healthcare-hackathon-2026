@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'core/auth/auth_controller.dart';
 import 'core/auth/auth_scope.dart';
+import 'core/messages/message_inbox.dart';
 import 'core/status/status_sender.dart';
 import 'features/auth/login_screen.dart';
 import 'features/home/home_screen.dart';
@@ -12,12 +13,16 @@ class KvbStatusApp extends StatelessWidget {
     super.key,
     required this.authController,
     this.statusSender,
+    this.messageInbox,
   });
 
   final AuthController authController;
 
   /// `null` = Demo ohne Backend.
   final StatusSender? statusSender;
+
+  /// `null` = kein Nachrichtenempfang (z. B. in Widget-Tests).
+  final MessageInbox? messageInbox;
 
   @override
   Widget build(BuildContext context) {
@@ -45,6 +50,7 @@ class KvbStatusApp extends StatelessWidget {
         home: _AuthGate(
           controller: authController,
           statusSender: statusSender,
+          messageInbox: messageInbox,
         ),
       ),
     );
@@ -52,10 +58,15 @@ class KvbStatusApp extends StatelessWidget {
 }
 
 class _AuthGate extends StatefulWidget {
-  const _AuthGate({required this.controller, this.statusSender});
+  const _AuthGate({
+    required this.controller,
+    this.statusSender,
+    this.messageInbox,
+  });
 
   final AuthController controller;
   final StatusSender? statusSender;
+  final MessageInbox? messageInbox;
 
   @override
   State<_AuthGate> createState() => _AuthGateState();
@@ -79,6 +90,7 @@ class _AuthGateState extends State<_AuthGate> {
       AuthStatus.authenticated => HomeScreen(
           user: auth.user!,
           statusSender: widget.statusSender,
+          messageInbox: widget.messageInbox,
         ),
     };
   }

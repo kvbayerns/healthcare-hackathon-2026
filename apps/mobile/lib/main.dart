@@ -5,6 +5,9 @@ import 'core/auth/auth_controller.dart';
 import 'core/auth/auth_service.dart';
 import 'core/auth/http_auth_service.dart';
 import 'core/auth/mock_auth_service.dart';
+import 'core/messages/http_message_inbox.dart';
+import 'core/messages/message_inbox.dart';
+import 'core/messages/mock_message_inbox.dart';
 import 'core/status/http_status_sender.dart';
 import 'core/status/status_sender.dart';
 
@@ -24,6 +27,7 @@ void main() {
     KvbStatusApp(
       authController: AuthController(_authService()),
       statusSender: _statusSender(),
+      messageInbox: _messageInbox(),
     ),
   );
 }
@@ -40,4 +44,12 @@ StatusSender? _statusSender() {
     return null;
   }
   return HttpStatusSender(baseUrl: Uri.parse(_apiBaseUrl));
+}
+
+/// Ohne Backend: Demo-Nachrichten (Abfrage kommt nach 15 Sekunden).
+MessageInbox _messageInbox() {
+  if (_apiBaseUrl.isEmpty) {
+    return MockMessageInbox();
+  }
+  return HttpMessageInbox(baseUrl: Uri.parse(_apiBaseUrl));
 }
