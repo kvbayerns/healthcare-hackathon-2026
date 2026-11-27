@@ -37,15 +37,14 @@ The first start downloads dependencies (a few minutes). Then open:
 
 | Page | URL |
 |---|---|
-| KVB dashboard | <http://localhost:8080/v2/> |
-| Live crisis map | <http://localhost:8080/v2/#live> |
-| Client-approved mockup design (same data) | <http://localhost:8080/> |
+| KVB dashboard | <http://localhost:8080/> |
+| Live crisis map | <http://localhost:8080/#live> |
 | API docs (Swagger) | <http://localhost:8080/q/swagger-ui> |
 
 Stop with `Ctrl+C`. Data is in memory and resets on restart.
 
 **Show it to teammates on the same Wi-Fi:** start with `./scripts/run-dashboard.sh --share`;
-it prints the address to share (e.g. `http://10.39.0.210:8080/v2/`). There is no login yet,
+it prints the address to share (e.g. `http://10.39.0.210:8080/`). There is no login yet,
 so only share on a network you trust. macOS may ask to allow Java through the firewall.
 
 **Troubleshooting**

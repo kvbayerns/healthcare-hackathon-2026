@@ -18,7 +18,7 @@ class StatusResourceTest {
                 .when().get("/")
                 .then()
                 .statusCode(200)
-                .body(containsString("KVB — CrisisConnect"));
+                .body(containsString("CrisisConnect · KVB"));
         given()
                 .when().get("/starter.html")
                 .then()
