@@ -3,10 +3,14 @@ import 'package:flutter/material.dart';
 import '../../core/auth/auth_scope.dart';
 import '../../core/i18n/language_button.dart';
 import '../../core/i18n/strings.dart';
+import '../../core/server/server_config.dart';
 
 /// Loginmaske. Kennt nur den [AuthController], nicht den Server dahinter.
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key});
+  const LoginScreen({super.key, this.serverConfig});
+
+  /// `null` = kein Feld für die Server-Adresse (feste Konfiguration).
+  final ServerConfig? serverConfig;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -16,12 +20,15 @@ class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
   final _usernameController = TextEditingController();
   final _passwordController = TextEditingController();
+  late final _serverController =
+      TextEditingController(text: widget.serverConfig?.url ?? '');
   bool _obscurePassword = true;
 
   @override
   void dispose() {
     _usernameController.dispose();
     _passwordController.dispose();
+    _serverController.dispose();
     super.dispose();
   }
 
@@ -31,6 +38,7 @@ class _LoginScreenState extends State<LoginScreen> {
     FocusScope.of(context).unfocus();
 
     if (!(_formKey.currentState?.validate() ?? false)) return;
+    widget.serverConfig?.update(_serverController.text);
 
     // Ergebnis wird nicht direkt ausgewertet: der Controller benachrichtigt
     // die UI, die bei Erfolg automatisch auf den Hauptscreen wechselt.
@@ -131,6 +139,25 @@ class _LoginScreenState extends State<LoginScreen> {
                             ? s.enterPassword
                             : null,
                       ),
+                      if (widget.serverConfig != null) ...[
+                        const SizedBox(height: 16),
+                        TextFormField(
+                          key: const Key('server-field'),
+                          controller: _serverController,
+                          enabled: !auth.isBusy,
+                          autocorrect: false,
+                          keyboardType: TextInputType.url,
+                          decoration: InputDecoration(
+                            labelText: s.server,
+                            hintText: s.serverHint,
+                            prefixIcon: const Icon(Icons.dns_outlined),
+                          ),
+                          validator: (value) =>
+                              ServerConfig.normalize(value ?? '') == null
+                                  ? s.invalidServer
+                                  : null,
+                        ),
+                      ],
                       if (error != null) ...[
                         const SizedBox(height: 16),
                         _ErrorBanner(message: s.error(error)),
