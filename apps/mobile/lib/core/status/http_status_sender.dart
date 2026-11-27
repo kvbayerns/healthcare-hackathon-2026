@@ -8,8 +8,13 @@ import 'status_sender.dart';
 
 /// Schickt Statusmeldungen an das Quarkus-Backend.
 ///
-/// Erwartet `POST {baseUrl}statuses` mit
-/// `{"type": "OK"|"PROBLEM", "note": "..."}` und Bearer-Token aus dem Login.
+/// `POST {baseUrl}api/status` mit
+/// `{"practiceName": "...", "status": "OPERATIONAL"|"LIMITED"|"CLOSED",
+///   "message": "..."}` (siehe `StatusResource.java`).
+///
+/// Noch ohne Authentifizierung: die Praxis wird über `practiceName`
+/// (Anzeigename aus dem Login) identifiziert. Ein Token wird mitgeschickt,
+/// sobald es eins gibt.
 class HttpStatusSender implements StatusSender {
   HttpStatusSender({
     required this.baseUrl,
@@ -30,30 +35,28 @@ class HttpStatusSender implements StatusSender {
     String? note,
   }) async {
     final token = user.accessToken;
-    if (token == null || token.isEmpty) {
-      return const StatusSendResult.failure(
-        'Keine gültige Sitzung – bitte neu anmelden.',
-      );
-    }
 
     try {
       final response = await _client
           .post(
-            baseUrl.resolve('statuses'),
+            baseUrl.resolve('api/status'),
             headers: {
               'Content-Type': 'application/json',
               'Accept': 'application/json',
-              'Authorization': 'Bearer $token',
+              if (token != null && token.isNotEmpty)
+                'Authorization': 'Bearer $token',
             },
             body: jsonEncode({
-              'type': kind.wire,
-              if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
+              'practiceName': user.displayName,
+              'status': kind.wire,
+              if (note != null && note.trim().isNotEmpty)
+                'message': note.trim(),
             }),
           )
           .timeout(timeout);
 
       return switch (response.statusCode) {
-        201 => StatusSendResult.success(DateTime.now()),
+        200 || 201 => StatusSendResult.success(DateTime.now()),
         401 => const StatusSendResult.failure(
             'Sitzung abgelaufen oder Zugang gesperrt.',
             isUnauthorized: true,

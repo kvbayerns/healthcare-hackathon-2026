@@ -174,22 +174,16 @@ class _HomeScreenState extends State<HomeScreen> {
                 _OfflineHint(),
               ],
               const SizedBox(height: 20),
-              Expanded(
-                flex: 3,
-                child: _StatusButton(
-                  kind: StatusKind.ok,
-                  onPressed: _isSending ? null : () => _report(StatusKind.ok),
+              for (final kind in StatusKind.values) ...[
+                if (kind != StatusKind.values.first) const SizedBox(height: 12),
+                Expanded(
+                  flex: 3,
+                  child: _StatusButton(
+                    kind: kind,
+                    onPressed: _isSending ? null : () => _report(kind),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 16),
-              Expanded(
-                flex: 3,
-                child: _StatusButton(
-                  kind: StatusKind.problem,
-                  onPressed:
-                      _isSending ? null : () => _report(StatusKind.problem),
-                ),
-              ),
+              ],
               if (_entries.isNotEmpty) ...[
                 const SizedBox(height: 20),
                 Expanded(
@@ -207,13 +201,15 @@ class _HomeScreenState extends State<HomeScreen> {
 
 extension StatusKindUi on StatusKind {
   IconData get icon => switch (this) {
-        StatusKind.ok => Icons.check_circle_outline,
-        StatusKind.problem => Icons.report_problem_outlined,
+        StatusKind.open => Icons.check_circle_outline,
+        StatusKind.limited => Icons.error_outline,
+        StatusKind.closed => Icons.cancel_outlined,
       };
 
   Color get color => switch (this) {
-        StatusKind.ok => const Color(0xFF2E7D32),
-        StatusKind.problem => const Color(0xFFC62828),
+        StatusKind.open => const Color(0xFF2E7D32),
+        StatusKind.limited => const Color(0xFFE65100),
+        StatusKind.closed => const Color(0xFFC62828),
       };
 }
 
@@ -237,20 +233,24 @@ class _StatusButton extends StatelessWidget {
         ),
         elevation: 2,
       ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(kind.icon, size: 48),
-          const SizedBox(height: 8),
-          Text(
-            kind.label,
-            style: const TextStyle(
-              fontSize: 28,
-              fontWeight: FontWeight.bold,
-              letterSpacing: 0.5,
+      // Skaliert auf kleinen Displays herunter statt überzulaufen.
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(kind.icon, size: 36),
+            const SizedBox(width: 12),
+            Text(
+              kind.label,
+              style: const TextStyle(
+                fontSize: 26,
+                fontWeight: FontWeight.bold,
+                letterSpacing: 0.5,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

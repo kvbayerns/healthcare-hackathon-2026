@@ -9,14 +9,15 @@ import 'message_inbox.dart';
 /// Nachrichten der KVB vom Quarkus-Backend.
 ///
 /// Erwartetes API (siehe `contracts/mobile-api.md`):
-///   GET  {baseUrl}messages
+///   GET  {baseUrl}api/practice/messages
 ///     -> 200 [{"id": "m-1", "type": "INFO"|"SURVEY", "title": "...",
 ///              "body": "...", "sentAt": "2026-11-27T10:15:00Z",
 ///              "options": ["Geöffnet", "Geschlossen"], "answer": null}]
-///   POST {baseUrl}messages/{id}/answers  {"answer": "Geöffnet"}
+///   POST {baseUrl}api/practice/messages/{id}/answers  {"answer": "Geöffnet"}
 ///     -> 200, 201 oder 204
-/// Beide mit `Authorization: Bearer TOKEN`. Der Server liefert nur
-/// Nachrichten für den Benutzer aus dem Token.
+/// Bis es Authentifizierung gibt, identifiziert der Header `X-Practice-Name`
+/// die Praxis; danach `Authorization: Bearer TOKEN`. Der Server liefert nur
+/// Nachrichten für diese Praxis.
 class HttpMessageInbox implements MessageInbox {
   HttpMessageInbox({
     required this.baseUrl,
@@ -34,7 +35,7 @@ class HttpMessageInbox implements MessageInbox {
   Future<List<KvbMessage>> fetch(AuthUser user) async {
     final response = await _call(
       () => _client.get(
-        baseUrl.resolve('messages'),
+        baseUrl.resolve('api/practice/messages'),
         headers: _headers(user),
       ),
     );
@@ -59,7 +60,9 @@ class HttpMessageInbox implements MessageInbox {
   Future<void> answer(AuthUser user, String messageId, String answer) async {
     final response = await _call(
       () => _client.post(
-        baseUrl.resolve('messages/${Uri.encodeComponent(messageId)}/answers'),
+        baseUrl.resolve(
+          'api/practice/messages/${Uri.encodeComponent(messageId)}/answers',
+        ),
         headers: {..._headers(user), 'Content-Type': 'application/json'},
         body: jsonEncode({'answer': answer}),
       ),
@@ -69,12 +72,11 @@ class HttpMessageInbox implements MessageInbox {
 
   Map<String, String> _headers(AuthUser user) {
     final token = user.accessToken;
-    if (token == null || token.isEmpty) {
-      throw const MessageInboxException(
-        'Keine gültige Sitzung – bitte neu anmelden.',
-      );
-    }
-    return {'Accept': 'application/json', 'Authorization': 'Bearer $token'};
+    return {
+      'Accept': 'application/json',
+      'X-Practice-Name': Uri.encodeComponent(user.displayName),
+      if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
+    };
   }
 
   Future<http.Response> _call(Future<http.Response> Function() request) async {
