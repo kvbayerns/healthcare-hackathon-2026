@@ -26,15 +26,15 @@ void main() {
 
     final power =
         await service.report(user, kind: DisruptionKind.power, note: 'Keller');
-    final water = await service.report(user, kind: DisruptionKind.water);
+    final water = await service.report(user, kind: DisruptionKind.flood);
     await service.resolve(user, power.id);
     await service.resolve(user, water.id);
 
     expect(sent.map((b) => b['status']),
         ['LIMITED', 'LIMITED', 'LIMITED', 'OPERATIONAL']);
     expect(sent.first['practiceName'], 'Praxis Dr. Huber');
-    expect(sent.first['message'], 'Störung: Strom – Keller');
-    expect(sent[2]['message'], contains('Weiter offen: Wasser'));
+    expect(sent.first['message'], 'Störung: Stromausfall – Keller');
+    expect(sent[2]['message'], contains('Weiter offen: Hochwasser'));
     expect(await service.openDisruptions(user), isEmpty);
     expect((await service.closedDisruptions(user)).length, 2);
   });

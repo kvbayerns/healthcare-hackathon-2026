@@ -130,12 +130,17 @@ class S {
         'Report could not be sent.',
       );
 
+  /// Gleiche Texte wie im KVB-Dashboard (DE/EN).
   String kind(DisruptionKind kind) => switch (kind) {
-        DisruptionKind.power => _t('Strom', 'Power'),
-        DisruptionKind.water => _t('Wasser', 'Water'),
-        DisruptionKind.it => _t('IT / Telefon', 'IT / phone'),
-        DisruptionKind.staff => _t('Personal', 'Staff'),
-        DisruptionKind.material => _t('Material', 'Supplies'),
+        DisruptionKind.flood => _t('Hochwasser', 'Flood'),
+        DisruptionKind.power => _t('Stromausfall', 'Power outage'),
+        DisruptionKind.storm => _t('Unwetter', 'Severe storm'),
+        DisruptionKind.fire => _t('Waldbrand', 'Wildfire'),
+        DisruptionKind.epidemic => _t('Epidemie', 'Epidemic'),
+        DisruptionKind.comms =>
+          _t('Telefon-/Internetausfall', 'Phone / internet outage'),
+        DisruptionKind.chemical => _t('Chemieunfall', 'Chemical accident'),
+        DisruptionKind.defence => _t('Zivilschutz / Krieg', 'Civil defence / war'),
         DisruptionKind.other => _t('Sonstiges', 'Other'),
       };
 

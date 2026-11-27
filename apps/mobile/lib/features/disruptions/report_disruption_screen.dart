@@ -87,7 +87,7 @@ class _ReportDisruptionScreenState extends State<ReportDisruptionScreen> {
               physics: const NeverScrollableScrollPhysics(),
               mainAxisSpacing: 10,
               crossAxisSpacing: 10,
-              childAspectRatio: 2.6,
+              childAspectRatio: 2.3,
               children: [
                 for (final kind in DisruptionKind.values)
                   _KindTile(
@@ -150,11 +150,14 @@ class _ReportDisruptionScreenState extends State<ReportDisruptionScreen> {
 
 extension DisruptionKindUi on DisruptionKind {
   IconData get icon => switch (this) {
+        DisruptionKind.flood => Icons.flood_outlined,
         DisruptionKind.power => Icons.power_off_outlined,
-        DisruptionKind.water => Icons.water_drop_outlined,
-        DisruptionKind.it => Icons.computer_outlined,
-        DisruptionKind.staff => Icons.person_off_outlined,
-        DisruptionKind.material => Icons.inventory_2_outlined,
+        DisruptionKind.storm => Icons.thunderstorm_outlined,
+        DisruptionKind.fire => Icons.local_fire_department_outlined,
+        DisruptionKind.epidemic => Icons.coronavirus_outlined,
+        DisruptionKind.comms => Icons.phone_disabled_outlined,
+        DisruptionKind.chemical => Icons.science_outlined,
+        DisruptionKind.defence => Icons.shield_outlined,
         DisruptionKind.other => Icons.more_horiz,
       };
 }
@@ -196,6 +199,7 @@ class _KindTile extends StatelessWidget {
               Expanded(
                 child: Text(
                   S.of(context).kind(kind),
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: foreground,

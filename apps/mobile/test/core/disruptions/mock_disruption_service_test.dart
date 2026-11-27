@@ -10,16 +10,16 @@ void main() {
     final service = MockDisruptionService(latency: Duration.zero);
 
     await service.report(user, kind: DisruptionKind.power);
-    await service.report(user, kind: DisruptionKind.water, note: 'Keller');
+    await service.report(user, kind: DisruptionKind.flood, note: 'Keller');
 
     final open = await service.openDisruptions(user);
-    expect(open.map((d) => d.kind), [DisruptionKind.water, DisruptionKind.power]);
+    expect(open.map((d) => d.kind), [DisruptionKind.flood, DisruptionKind.power]);
     expect(open.first.note, 'Keller');
   });
 
   test('Behobene Störung ist nicht mehr offen', () async {
     final service = MockDisruptionService(latency: Duration.zero);
-    final d = await service.report(user, kind: DisruptionKind.it);
+    final d = await service.report(user, kind: DisruptionKind.comms);
 
     await service.resolve(user, d.id);
 
@@ -27,7 +27,7 @@ void main() {
   });
 
   test('Unbekannte Art vom Server wird zu „Sonstiges“', () {
-    final d = Disruption.fromJson({'id': 1, 'kind': 'ERDBEBEN'});
+    final d = Disruption.fromJson({'id': 1, 'kind': 'earthquake'});
     expect(d.kind, DisruptionKind.other);
   });
 }
