@@ -1,24 +1,22 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:math';
 
 import 'package:http/http.dart' as http;
 
 import '../auth/auth_service.dart';
 import 'disruption.dart';
 
-/// Störungsmeldungen an das Backend.
+/// Störungsmeldungen an das Backend laut `contracts/openapi.yaml`.
 ///
-/// VORLÄUFIG bis zur API-Spezifikation:
-///   GET  {baseUrl}api/practice/disruptions
-///     -> 200 [{"id", "kind", "note", "reportedAt"}]
-///   POST {baseUrl}api/practice/disruptions
-///     {"kind": "STROM", "note": "...", "reportedAt": "...", "clientId": "..."}
-///     -> 200/201 mit der gespeicherten Störung (oder leer)
-///   GET  {baseUrl}api/practice/disruptions?state=closed   (Archiv, mit resolvedAt)
-///   POST {baseUrl}api/practice/disruptions/{id}/resolve
-///     -> 200/204
-/// `clientId` verhindert doppelte Meldungen, wenn das Gerät erneut sendet.
+/// Die Spezifikation hat (noch) keinen eigenen Störungs-Endpunkt. Eine Störung
+/// ist dort ein Status-Report, den das Dashboard live auf der Karte zeigt:
+///   Störung melden → POST {baseUrl}api/status
+///     {"practiceName", "status": "LIMITED", "message": "Störung: Strom – …"}
+///   Behoben → POST {baseUrl}api/status
+///     - keine weitere offene Störung: "status": "OPERATIONAL"
+///     - sonst weiter "LIMITED" mit den noch offenen Störungen
+/// `GET /api/status` ist nur für die KVB, deshalb merkt sich die App ihre
+/// offenen und behobenen Störungen selbst.
 class HttpDisruptionService implements DisruptionService {
   HttpDisruptionService({
     required this.baseUrl,
@@ -31,33 +29,18 @@ class HttpDisruptionService implements DisruptionService {
 
   final http.Client _client;
   final Duration timeout;
-  final Random _random = Random();
 
-  Uri get _endpoint => baseUrl.resolve('api/practice/disruptions');
-
-  @override
-  Future<List<Disruption>> openDisruptions(AuthUser user) =>
-      _list(user, _endpoint);
+  final List<Disruption> _open = [];
+  final List<Disruption> _closed = [];
+  int _nextId = 1;
 
   @override
-  Future<List<Disruption>> closedDisruptions(AuthUser user) => _list(
-        user,
-        _endpoint.replace(queryParameters: const {'state': 'closed'}),
-      );
+  Future<List<Disruption>> openDisruptions(AuthUser user) async =>
+      List.unmodifiable(_open);
 
-  Future<List<Disruption>> _list(AuthUser user, Uri uri) async {
-    final response =
-        await _call(() => _client.get(uri, headers: _headers(user)));
-    _check(response.statusCode, const {200});
-    final payload = _decode(response);
-    if (payload is! List) {
-      throw const DisruptionException('Unerwartete Antwort des Servers.');
-    }
-    return [
-      for (final item in payload)
-        if (item is Map<String, dynamic>) Disruption.fromJson(item),
-    ];
-  }
+  @override
+  Future<List<Disruption>> closedDisruptions(AuthUser user) async =>
+      List.unmodifiable(_closed);
 
   @override
   Future<Disruption> report(
@@ -65,66 +48,69 @@ class HttpDisruptionService implements DisruptionService {
     required DisruptionKind kind,
     String? note,
   }) async {
-    final reportedAt = DateTime.now();
-    final clientId =
-        '${reportedAt.microsecondsSinceEpoch}-${_random.nextInt(0x7fffffff)}';
-    final response = await _call(
-      () => _client.post(
-        _endpoint,
-        headers: {..._headers(user), 'Content-Type': 'application/json'},
-        body: jsonEncode({
-          'kind': kind.wire,
-          if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
-          'reportedAt': reportedAt.toUtc().toIso8601String(),
-          'clientId': clientId,
-        }),
-      ),
-    );
-    _check(response.statusCode, const {200, 201, 204});
+    final trimmed = note?.trim();
+    final text = trimmed == null || trimmed.isEmpty
+        ? 'Störung: ${kind.label}'
+        : 'Störung: ${kind.label} – $trimmed';
+    await _postStatus(user, status: 'LIMITED', message: text);
 
-    final payload = response.bodyBytes.isEmpty ? null : _decode(response);
-    if (payload is Map<String, dynamic>) return Disruption.fromJson(payload);
-    return Disruption(
-      id: clientId,
+    final disruption = Disruption(
+      id: 'local-${_nextId++}',
       kind: kind,
-      reportedAt: reportedAt,
-      note: note,
+      reportedAt: DateTime.now(),
+      note: trimmed == null || trimmed.isEmpty ? null : trimmed,
     );
+    _open.insert(0, disruption);
+    return disruption;
   }
 
   @override
   Future<void> resolve(AuthUser user, String disruptionId) async {
-    final response = await _call(
-      () => _client.post(
-        baseUrl.resolve(
-          'api/practice/disruptions/${Uri.encodeComponent(disruptionId)}/resolve',
-        ),
-        headers: _headers(user),
-      ),
+    final index = _open.indexWhere((d) => d.id == disruptionId);
+    if (index < 0) return;
+    final disruption = _open[index];
+    final remaining = [
+      for (final d in _open)
+        if (d.id != disruptionId) d.kind.label,
+    ];
+
+    await _postStatus(
+      user,
+      status: remaining.isEmpty ? 'OPERATIONAL' : 'LIMITED',
+      message: remaining.isEmpty
+          ? 'Störung behoben: ${disruption.kind.label}'
+          : 'Störung behoben: ${disruption.kind.label}. '
+              'Weiter offen: ${remaining.join(', ')}',
     );
-    _check(response.statusCode, const {200, 201, 204});
+
+    _open.removeAt(index);
+    _closed.insert(0, disruption.resolved(DateTime.now()));
   }
 
-  Map<String, String> _headers(AuthUser user) {
+  Future<void> _postStatus(
+    AuthUser user, {
+    required String status,
+    required String message,
+  }) async {
     final token = user.accessToken;
-    return {
-      'Accept': 'application/json',
-      'X-Practice-Name': Uri.encodeComponent(user.displayName),
-      if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
-    };
-  }
-
-  Object? _decode(http.Response response) {
+    final http.Response response;
     try {
-      return jsonDecode(utf8.decode(response.bodyBytes));
-    } catch (_) {
-      throw const DisruptionException('Unerwartete Antwort des Servers.');
-    }
-  }
-
-  Future<http.Response> _call(Future<http.Response> Function() request) async {
-    try {
-      return await request().timeout(timeout);
+      response = await _client
+          .post(
+            baseUrl.resolve('api/status'),
+            headers: {
+              'Content-Type': 'application/json',
+              'Accept': 'application/json',
+              if (token != null && token.isNotEmpty)
+                'Authorization': 'Bearer $token',
+            },
+            body: jsonEncode({
+              'practiceName': user.displayName,
+              'status': status,
+              'message': message,
+            }),
+          )
+          .timeout(timeout);
     } on TimeoutException {
       throw const DisruptionException(
         'Zeitüberschreitung – Server nicht erreichbar.',
@@ -134,19 +120,19 @@ class HttpDisruptionService implements DisruptionService {
         'Server nicht erreichbar – Meldung nicht gesendet.',
       );
     }
-  }
 
-  void _check(int statusCode, Set<int> ok) {
-    if (ok.contains(statusCode)) return;
-    if (statusCode == 401) {
-      throw const DisruptionException(
-        'Sitzung abgelaufen oder Zugang gesperrt.',
-        isUnauthorized: true,
-      );
+    switch (response.statusCode) {
+      case 200 || 201 || 204:
+        return;
+      case 401:
+        throw const DisruptionException(
+          'Sitzung abgelaufen oder Zugang gesperrt.',
+          isUnauthorized: true,
+        );
+      default:
+        throw DisruptionException(
+          'Serverfehler (${response.statusCode}) – bitte erneut versuchen.',
+        );
     }
-    throw DisruptionException(switch (statusCode) {
-      403 => 'Keine Berechtigung.',
-      _ => 'Serverfehler ($statusCode) – bitte erneut versuchen.',
-    });
   }
 }
