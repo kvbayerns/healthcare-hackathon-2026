@@ -55,7 +55,8 @@ class HttpStatusSender implements StatusSender {
       return switch (response.statusCode) {
         201 => StatusSendResult.success(DateTime.now()),
         401 => const StatusSendResult.failure(
-            'Sitzung abgelaufen – bitte neu anmelden.',
+            'Sitzung abgelaufen oder Zugang gesperrt.',
+            isUnauthorized: true,
           ),
         403 => const StatusSendResult.failure(
             'Keine Berechtigung für diese Meldung.',

@@ -76,6 +76,16 @@ class AuthController extends ChangeNotifier {
     }
   }
 
+  /// Der Server lehnt das Token ab (z. B. Gerät oder Praxis von der KVB
+  /// gesperrt): abmelden und den Grund auf dem Login-Screen zeigen.
+  Future<void> signOutBecauseBlocked() async {
+    if (_status != AuthStatus.authenticated) return;
+    await signOut();
+    _errorMessage = 'Ihr Zugang ist nicht mehr gültig oder wurde von der KVB '
+        'gesperrt. Bitte wenden Sie sich an die KVB.';
+    notifyListeners();
+  }
+
   void clearError() {
     if (_errorMessage == null) return;
     _errorMessage = null;

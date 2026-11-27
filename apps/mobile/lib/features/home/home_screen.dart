@@ -2,16 +2,27 @@ import 'package:flutter/material.dart';
 
 import '../../core/auth/auth_scope.dart';
 import '../../core/auth/auth_service.dart';
+import '../../core/messages/message_inbox.dart';
+import '../../core/messages/messages_controller.dart';
 import '../../core/status/status_sender.dart';
+import '../messages/messages_screen.dart';
 
 /// Hauptscreen nach erfolgreichem Login: OK- und Problem-Button.
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key, required this.user, this.statusSender});
+  const HomeScreen({
+    super.key,
+    required this.user,
+    this.statusSender,
+    this.messageInbox,
+  });
 
   final AuthUser user;
 
   /// `null` = kein Backend konfiguriert, Meldungen bleiben lokal.
   final StatusSender? statusSender;
+
+  /// `null` = kein Nachrichtenempfang (z. B. in Widget-Tests).
+  final MessageInbox? messageInbox;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -22,6 +33,43 @@ class _HomeScreenState extends State<HomeScreen> {
 
   final List<_StatusEntry> _entries = [];
   bool _isSending = false;
+  MessagesController? _messages;
+
+  @override
+  void initState() {
+    super.initState();
+    final inbox = widget.messageInbox;
+    if (inbox != null) {
+      _messages = MessagesController(
+        inbox: inbox,
+        user: widget.user,
+        onUnauthorized: _onBlocked,
+      )..start();
+    }
+  }
+
+  @override
+  void dispose() {
+    _messages?.dispose();
+    super.dispose();
+  }
+
+  /// Server lehnt das Token ab (z. B. von der KVB gesperrt): zurück zum Login.
+  void _onBlocked() {
+    if (!mounted) return;
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    AuthScope.of(context).signOutBecauseBlocked();
+  }
+
+  void _openMessages() {
+    final messages = _messages;
+    if (messages == null) return;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => MessagesScreen(controller: messages),
+      ),
+    );
+  }
 
   Future<void> _report(StatusKind kind) async {
     if (_isSending) return;
@@ -33,6 +81,10 @@ class _HomeScreenState extends State<HomeScreen> {
         : await sender.send(user: widget.user, kind: kind);
 
     if (!mounted) return;
+    if (result.isUnauthorized) {
+      _onBlocked();
+      return;
+    }
     setState(() {
       _isSending = false;
       _entries.insert(0, _StatusEntry(kind: kind, result: result));
@@ -77,6 +129,19 @@ class _HomeScreenState extends State<HomeScreen> {
       appBar: AppBar(
         title: const Text('Statusmeldung'),
         actions: [
+          if (_messages case final messages?)
+            ListenableBuilder(
+              listenable: messages,
+              builder: (context, _) => IconButton(
+                tooltip: 'Nachrichten',
+                onPressed: _openMessages,
+                icon: Badge(
+                  isLabelVisible: messages.openCount > 0,
+                  label: Text('${messages.openCount}'),
+                  child: const Icon(Icons.inbox_outlined),
+                ),
+              ),
+            ),
           IconButton(
             tooltip: 'Abmelden',
             onPressed: auth.signOut,
@@ -91,6 +156,19 @@ class _HomeScreenState extends State<HomeScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _UserCard(user: widget.user),
+              if (_messages case final messages?)
+                ListenableBuilder(
+                  listenable: messages,
+                  builder: (context, _) => messages.openCount == 0
+                      ? const SizedBox.shrink()
+                      : Padding(
+                          padding: const EdgeInsets.only(top: 12),
+                          child: _OpenSurveyBanner(
+                            count: messages.openCount,
+                            onTap: _openMessages,
+                          ),
+                        ),
+                ),
               if (widget.statusSender == null) ...[
                 const SizedBox(height: 12),
                 _OfflineHint(),
@@ -331,4 +409,45 @@ class _StatusEntry {
   final StatusKind kind;
   final StatusSendResult result;
   final DateTime at;
+}
+
+class _OpenSurveyBanner extends StatelessWidget {
+  const _OpenSurveyBanner({required this.count, required this.onTap});
+
+  final int count;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      elevation: 0,
+      margin: EdgeInsets.zero,
+      color: theme.colorScheme.primaryContainer,
+      child: ListTile(
+        onTap: onTap,
+        leading: Icon(
+          Icons.mark_email_unread_outlined,
+          color: theme.colorScheme.onPrimaryContainer,
+        ),
+        title: Text(
+          count == 1
+              ? 'Neue Abfrage der KVB'
+              : '$count offene Abfragen der KVB',
+          style: TextStyle(
+            color: theme.colorScheme.onPrimaryContainer,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        subtitle: Text(
+          'Jetzt beantworten',
+          style: TextStyle(color: theme.colorScheme.onPrimaryContainer),
+        ),
+        trailing: Icon(
+          Icons.chevron_right,
+          color: theme.colorScheme.onPrimaryContainer,
+        ),
+      ),
+    );
+  }
 }
