@@ -106,7 +106,7 @@ const S=[[0,5.2],[5.2,12.2],[12.2,21.8],[21.8,27.8],[27.8,34.2],[34.2,44.0],[44.
 const DUR=48.0, SWEEP=[6.2,9.8];
 const CHAPS=[
  ['01 · PLAN A','Everything works'],
- ['02 · PLAN B','What if nothing works?'],
+ ['02 · PLAN B','What if traditional communication doesn’t work?'],
  ['03 · THE OFFICE','The doctors are affected'],
  ['04 · AT KVB','KVB doesn’t know. Yet.'],
  ['05 · WHY IT MATTERS','It makes the emergency worse'],
@@ -378,24 +378,24 @@ function scene2(t,sp){
   const a=env(t,S[1][0],S[1][1],.5,.45); if(!a)return;
   const r=(1-ease(cl((t-S[1][0]-0.05)/.9,0,1)))*26;
   eyebrow('PLAN B · DER ERNSTFALL',LX,272-r,VIO,a);
-  X.save();X.globalAlpha=a;X.fillStyle='#fff';X.font='900 74px '+FF;X.letterSpacing='-1.5px';
-  X.fillText('What if nothing works?',LX,354-r);X.letterSpacing='0px';X.restore();
-  block('A storm front crosses the region. Roofs torn open. Roads blocked. Phone and internet cut.',LX,412-r,'400 24px '+FF,MUTED,700,36,a*.95);
+  const hEnd=block('What if traditional communication doesn’t work?',LX,346-r,'900 64px '+FF,'#fff',LWd,72,a);
+  const o=hEnd-(346-r)-72+6;
+  block('A storm front crosses the region. Roofs torn open. Roads blocked. Phone and internet cut.',LX,412-r+o,'400 24px '+FF,MUTED,700,36,a*.95);
   const b=env(t,8.2,S[1][1],.5,.45);
   if(b>0){
     const cnt=prac.filter(q=>q.aff&&q.hf<=sp).length;
     X.save();X.globalAlpha=b;
     X.fillStyle=RED;X.font='900 84px '+FF;X.letterSpacing='-1px';
-    const ns=nf(cnt);X.fillText(ns,LX,564-r);
+    const ns=nf(cnt);X.fillText(ns,LX,564-r+o);
     const nw=X.measureText(ns).width;X.letterSpacing='0px';
     X.fillStyle=TINT;X.font='500 25px '+FF;
-    X.fillText('mapped doctors’ offices',LX+nw+24,540-r);
-    X.fillText('in the affected area',LX+nw+24,572-r);
+    X.fillText('mapped doctors’ offices',LX+nw+24,540-r+o);
+    X.fillText('in the affected area',LX+nw+24,572-r+o);
     X.restore();}
   const c=env(t,10.3,S[1][1],.55,.45);
   if(c>0){
-    X.save();X.globalAlpha=c;X.fillStyle='rgba(167,120,255,.55)';X.fillRect(LX,634,56,3);X.restore();
-    block('We named our team after this moment: Plan B.',LX,686,'500 26px '+FF,'#cdacff',690,36,c);}
+    X.save();X.globalAlpha=c;X.fillStyle='rgba(167,120,255,.55)';X.fillRect(LX,634+o,56,3);X.restore();
+    block('We named our team after this moment: Plan B.',LX,686+o,'500 26px '+FF,'#cdacff',690,36,c);}
 }
 
 /* 03 — THE OFFICE */
