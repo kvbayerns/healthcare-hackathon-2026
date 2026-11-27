@@ -1,33 +1,48 @@
-# Flutter / Dart generated files
+# Miscellaneous
+*.class
+*.log
+*.pyc
+*.swp
+.DS_Store
+.atom/
+.build/
+.buildlog/
+.history
+.svn/
+.swiftpm/
+migrate_working_dir/
+
+# IntelliJ related
+*.iml
+*.ipr
+*.iws
+.idea/
+
+# The .vscode folder contains launch configuration and tasks you configure in
+# VS Code which you may wish to be included in version control, so this line
+# is commented out by default.
+#.vscode/
+
+# Flutter/Dart/Pub related
+**/doc/api/
+**/ios/Flutter/.last_build_id
 .dart_tool/
-.packages
+.flutter-plugins-dependencies
 .pub-cache/
 .pub/
-build/
-.flutter-plugins
-.flutter-plugins-dependencies
-coverage/
+/build/
+/coverage/
 
-# IDE files
-.idea/
-*.iml
+# Symbolication related
+app.*.symbols
 
-# Android generated and local files
-/android/local.properties
-/android/key.properties
-/android/**/GeneratedPluginRegistrant.java
-/android/**/build/
+# Obfuscation related
+app.*.map.json
 
-# iOS / macOS generated Flutter files
-**/Flutter/ephemeral/
-/ios/Flutter/Generated.xcconfig
-/ios/Flutter/flutter_export_environment.sh
-/ios/Flutter/.last_build_id
-/macos/Flutter/Generated.xcconfig
-/macos/Flutter/flutter_export_environment.sh
-/macos/Flutter/.last_build_id
-**/GeneratedPluginRegistrant.*
+# Android Studio will place build artifacts here
+/android/app/debug
+/android/app/profile
+/android/app/release
 
-# Xcode user-specific files
-**/xcuserdata/
-*.xcuserstate
+# Widget Preview related
+.widget_preview/
