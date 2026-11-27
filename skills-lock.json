@@ -1,0 +1,12 @@
+{
+  "version": 2,
+  "skills": {
+    "azure-container-apps": {
+      "source": "MicrosoftDocs/Agent-Skills",
+      "commit": "9b16b5c7c7716949c83fc4bbdc448e0ada7f93a3",
+      "sourceType": "github",
+      "skillPath": "skills/azure-container-apps/SKILL.md",
+      "computedHash": "49679c332f55f69aa3d982594393a72f8266ae3677e9239c667eaf1d96317a12"
+    }
+  }
+}

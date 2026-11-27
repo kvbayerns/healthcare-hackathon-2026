@@ -19,11 +19,11 @@ _Describe your solution in a few sentences._
 
 The repository is organized by independently buildable components so work can
 be split across the mobile, backend and integration tracks. The Flutter client
-is runnable; the backend and shared API contract remain landing zones.
+and the backend are runnable; the shared API contract remains a landing zone.
 
 ```text
 apps/mobile/                  Flutter status-reporting client
-services/status-backend/      Quarkus API landing zone
+services/status-backend/      Quarkus API and local Docker demo
 contracts/                    Shared API contract
 docs/                         Challenge and project documentation
 testdata/synthetic/           Synthetic-only demo and test data
@@ -38,6 +38,21 @@ as a static backend resource. Use synthetic data only; never commit real
 patient data, credentials or tokens.
 
 ## How to run
+
+Run the backend and PostgreSQL locally with Docker Compose:
+
+```bash
+cd services/status-backend
+if [ ! -e .env ]; then
+  (umask 077; printf 'LOCAL_POSTGRES_PASSWORD=%s\n' "$(openssl rand -hex 24)" > .env)
+fi
+docker compose up --build -d
+```
+
+Open <http://localhost:8080/>. The API has no authentication and is bound to
+localhost for synthetic demo data only. See
+[`services/status-backend/README.md`](services/status-backend/README.md) for
+health checks, persistence, stopping the containers and configuration.
 
 Run the mobile app in local demo mode (no backend required):
 

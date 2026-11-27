@@ -1,4 +1,4 @@
-# Multi-stage Dockerfile for AKS / Azure Container Apps
+# Multi-stage Dockerfile for local Docker and container hosting
 FROM maven:3.9-eclipse-temurin-25 AS build
 WORKDIR /workspace
 
