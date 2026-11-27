@@ -89,13 +89,23 @@ function preview() {
     ${f.mode === 'distance' ? `<div class="cc-zones"><span><i class="cc-zone in"></i><b>${fmt(a.inside.length)}</b> ${T('inside', 'im Radius')}</span><span><i class="cc-zone watch"></i><b>${fmt(a.watch.length)}</b> +${CC.WATCH_KM} km${f.watch ? '' : ` (${T('excluded', 'ausgeschlossen')})`}</span>${a.cs.length > 1 ? `<span>${fmt(a.cs.length)} ${T('centres', 'Mittelpunkte')}</span>` : ''}</div>` : ''}
     ${no ? `<div class="cc-stack">${ST.map((k, i) => `<i style="width:${s[k] / no * 100}%;background:${CC.SCOL[i]}"></i>`).join('')}</div>
     <div class="cm-legend">${ST.map((k, i) => `<span><i class="dot" style="background:${CC.SCOL[i]}"></i>${label(k)} <b>${pct(s[k], no)}%</b> (${fmt(s[k])})</span>`).join('')}</div>` : ''}
-    ${a.names.length || a.offices.some(o => window.CCAPI?.isLinked(o.id)) ? `<p class="cm-app">${T('Includes a practice with the app: it receives this on the phone.', 'Enthält eine Praxis mit App: Sie erhält dies auf dem Smartphone.')}</p>` : ''}</div>`;
+    ${appReach(a)}</div>`;
   const btn = $('cmSend'), one = a.names[0] || (no && pname(a.offices[0]));
   btn.disabled = !n;
   btn.textContent = !n ? (f.mode === 'practices' ? T('Pick at least one practice', 'Mindestens eine Praxis wählen') : T('No practices in range', 'Keine Praxen im Bereich'))
     : n === 1 ? T(`Send to ${one}`, `An ${one} senden`) : T(`Send to ${fmt(n)} practices`, `An ${fmt(n)} Praxen senden`);
 }
 
+// Which app practices (phones) this send reaches, so a test never silently misses a device.
+function appReach(a) {
+  const all = [...new Set([...(window.CCAPI?.linkedNames() || []), ...(window.CCAPI?.appNames() || [])])];
+  if (!all.length) return '';
+  const hit = new Set([...a.names, ...a.offices.map(o => window.CCAPI?.nameFor(o.id)).filter(Boolean)]);
+  const yes = all.filter(n => hit.has(n)), no = all.filter(n => !hit.has(n));
+  return `<div class="cm-reach"><span class="cm-l">${T('Phones with the app', 'Smartphones mit App')}</span>
+    ${yes.length ? `<p class="cm-app">${T('Receives it', 'Erhält es')}: ${yes.map(esc).join(', ')}</p>` : ''}
+    ${no.length ? `<p class="cm-miss">${T('Not reached', 'Nicht erreicht')}: ${no.map(esc).join(', ')} <button type="button" class="link" data-cm="addApps">${T('Add all app practices', 'Alle App-Praxen hinzufügen')}</button></p>` : ''}</div>`;
+}
 function pickerHtml() {
   const res = search(f.q);
   return `<div class="cm-picked">${f.picked.map(p => `<span class="cm-chip">${p.app ? '<b>App</b> ' : ''}${esc(p.name)}<button type="button" data-cm="unpick" data-v="${esc(pickKey(p))}" aria-label="${T('Remove', 'Entfernen')} ${esc(p.name)}">×</button></span>`).join('') || `<span class="tiny muted">${T('No practice selected yet', 'Noch keine Praxis gewählt')}</span>`}</div>
@@ -159,6 +169,14 @@ document.addEventListener('click', e => {
   if (b.dataset.cm === 'mode') { f.mode = v; return open(f.kind, keep); }
   if (b.dataset.cm === 'pick') { const r = search(f.q)[Number(v)]; if (r) f.picked.push(r); f.q = ''; open(f.kind, keep); return $('ccCompose').elements.q.focus(); }
   if (b.dataset.cm === 'unpick') { f.picked = f.picked.filter(p => pickKey(p) !== v); return open(f.kind, keep); }
+  if (b.dataset.cm === 'addApps') { // switch to practice picking with every app practice preselected (keeps existing picks)
+    f.mode = 'practices';
+    for (const name of [...new Set([...window.CCAPI.linkedNames(), ...window.CCAPI.appNames()])]) {
+      const id = window.CCAPI.officeOf(name), p = id ? { id, name, app: true } : { name, app: true };
+      if (!f.picked.some(x => pickKey(x) === pickKey(p))) f.picked.push(p);
+    }
+    return open(f.kind, keep);
+  }
   if (b.dataset.cm === 'uncentre') { f.centres = f.centres.filter(k => k !== v); return open(f.kind, keep); }
 });
 document.addEventListener('input', e => {

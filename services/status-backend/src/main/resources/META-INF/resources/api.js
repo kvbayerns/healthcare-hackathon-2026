@@ -29,6 +29,7 @@ function disruption(msg) {
   const m = /^Störung( behoben)?: ([^–.]+?)(?:\.|\s+–\s+|$)(.*)$/s.exec(msg || '');
   return m ? { resolved: !!m[1], type: CC.typeByLabel(m[2].trim()) || 'other', label: m[2].trim(), note: m[3].trim() } : null;
 }
+// Keys combine id + timestamp: the dev backend restarts with an empty database and reuses ids.
 const inbox = () => state.ccInbox || (state.ccInbox = []);
 const appNames = () => state.ccAppNames || (state.ccAppNames = []);
 function notifyKvb(item) {
@@ -83,7 +84,7 @@ async function pollStatuses() {
     if (!TO_STATUS[r.status]) continue;
     const id = officeByName.get(r.practiceName), o = id && officeById(id);
     CC.log(`${r.practiceName} (App): ${r.status}${r.message ? ` – ${r.message}` : ''}`, r.status === 'CLOSED' ? '#d94246' : r.status === 'LIMITED' ? '#e0a100' : '#24952b');
-    notifyKvb({ key: `s${r.id}`, kind: 'status', name: r.practiceName, status: r.status, text: r.message || '', at: r.updatedAt });
+    notifyKvb({ key: `s${r.id}@${r.updatedAt}`, kind: 'status', name: r.practiceName, status: r.status, text: r.message || '', at: r.updatedAt });
     if (o) {
       applyStatus(o, r.status, r.practiceName, r.updatedAt);
       // A disruption becomes a proposal; only KVB staff turn it into an incident.
@@ -108,7 +109,7 @@ async function pollAnswers() {
       if (rec.remoteAnswers[a.practiceName] === a.answer) continue;
       rec.remoteAnswers[a.practiceName] = a.answer; changed = true;
       CC.log(`${a.practiceName} ${T('answered', 'antwortet')}: ${a.answer} · ${rec.title}`, '#1d6f78');
-      notifyKvb({ key: `a${rec.remote}:${a.practiceName}:${a.answer}`, kind: 'answer', name: a.practiceName, text: `${a.answer} · ${rec.title}`, at: a.answeredAt });
+      notifyKvb({ key: `a${rec.remote}:${a.practiceName}:${a.answer}@${a.answeredAt}`, kind: 'answer', name: a.practiceName, text: `${a.answer} · ${rec.title}`, at: a.answeredAt });
       const id = officeByName.get(a.practiceName), o = id && officeById(id);
       if (!o) continue;
       const docs = new Set(CC.doctorsOf(id).map(d => d.id));
@@ -126,7 +127,7 @@ async function pollNotes() {
   const rows = await call('GET', `/api/kvb/notes?since=${encodeURIComponent(since)}`);
   for (const n of rows.slice().reverse()) {
     if (n.sentAt > (state.notesSince || '')) state.notesSince = n.sentAt;
-    notifyKvb({ key: `n${n.id}`, kind: 'note', remote: n.id, name: n.practiceName, text: n.text, at: n.sentAt });
+    notifyKvb({ key: `n${n.id}@${n.sentAt}`, kind: 'note', remote: n.id, name: n.practiceName, text: n.text, at: n.sentAt });
     CC.log(`${n.practiceName} → KVB: ${n.text}`, '#1d6f78');
   }
   return rows.length > 0;
@@ -159,6 +160,6 @@ async function poll() {
   } finally { api.busy = false; }
 }
 
-window.CCAPI = { send, sendDirect, markRead, poll: () => { api.busy = false; return poll(); }, inbox, appNames, officeOf: name => officeByName.get(name), isLinked: id => nameByOffice.has(id), nameFor: id => nameByOffice.get(id), get online() { return api.online; } };
+window.CCAPI = { linkedNames: () => [...officeByName.keys()], send, sendDirect, markRead, poll: () => { api.busy = false; return poll(); }, inbox, appNames, officeOf: name => officeByName.get(name), isLinked: id => nameByOffice.has(id), nameFor: id => nameByOffice.get(id), get online() { return api.online; } };
 if (location.protocol.startsWith('http')) { poll(); setInterval(poll, POLL_MS); }
 })();
