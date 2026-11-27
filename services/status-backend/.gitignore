@@ -39,6 +39,12 @@ nb-configuration.xml
 # Local environment
 .env
 
+# Quarkus build and local database artifacts
+/.quarkus/
+*.mv.db
+*.trace.db
+*.lock.db
+
 # Plugin directory
 /.quarkus/cli/plugins/
 # TLS Certificates
