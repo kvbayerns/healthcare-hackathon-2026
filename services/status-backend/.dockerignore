@@ -1,0 +1,6 @@
+# Quarkus service files
+target/
+.env
+
+# Ignore local container build context noise if needed
+*.log
