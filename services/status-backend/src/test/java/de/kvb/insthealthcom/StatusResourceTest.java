@@ -18,6 +18,11 @@ class StatusResourceTest {
                 .when().get("/")
                 .then()
                 .statusCode(200)
+                .body(containsString("KVB — CrisisConnect"));
+        given()
+                .when().get("/starter.html")
+                .then()
+                .statusCode(200)
                 .body(containsString("InstHealthCom Status Dashboard"));
     }
 

@@ -1,46 +1,49 @@
 package de.kvb.insthealthcom;
 
+import de.kvb.insthealthcom.api.StatusApi;
+import de.kvb.insthealthcom.api.model.CreateStatusRequest;
+import de.kvb.insthealthcom.api.model.Status;
 import jakarta.transaction.Transactional;
 import jakarta.ws.rs.BadRequestException;
-import jakarta.ws.rs.Consumes;
-import jakarta.ws.rs.GET;
-import jakarta.ws.rs.POST;
-import jakarta.ws.rs.Path;
-import jakarta.ws.rs.Produces;
-import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.List;
 
-@Path("/api/status")
-@Produces(MediaType.APPLICATION_JSON)
-@Consumes(MediaType.APPLICATION_JSON)
-public class StatusResource {
+/** Paths and request constraints come from contracts/openapi.yaml via {@link StatusApi}. */
+public class StatusResource implements StatusApi {
 
-    public record CreateStatusRequest(String practiceName, String status, String message) {}
-
-    @GET
-    public List<PracticeStatus> list() {
-        return PracticeStatus.list("order by updatedAt desc");
+    @Override
+    public Response listStatus(Instant since) {
+        List<PracticeStatus> rows = since == null
+                ? PracticeStatus.list("order by updatedAt desc")
+                : PracticeStatus.list("updatedAt > ?1 order by updatedAt desc", since);
+        // Rows stored before status values were validated would break the enum; they count as "no report".
+        return Response.ok(rows.stream()
+                .filter(r -> Arrays.stream(Status.values()).anyMatch(v -> v.toString().equals(r.status)))
+                .map(StatusResource::toModel)
+                .toList()).build();
     }
 
-    @POST
+    @Override
     @Transactional
-    public Response create(CreateStatusRequest request) {
-        if (request == null || isBlank(request.practiceName()) || isBlank(request.status())) {
-            throw new BadRequestException("practiceName and status are required");
-        }
+    public Response createStatus(CreateStatusRequest request) {
         PracticeStatus entity = new PracticeStatus();
-        entity.practiceName = request.practiceName().trim();
-        entity.status = request.status().trim();
-        entity.message = request.message() != null ? request.message().trim() : null;
+        entity.practiceName = Input.text(request.getPracticeName(), "practiceName", Input.NAME_MAX, true);
+        entity.status = request.getStatus().toString();
+        entity.message = Input.text(request.getMessage(), "message", 255, false); // column is VARCHAR(255)
         entity.updatedAt = Instant.now();
         entity.persist();
-        return Response.status(Response.Status.CREATED).entity(entity).build();
+        return Response.status(Response.Status.CREATED).entity(toModel(entity)).build();
     }
 
-    private static boolean isBlank(String value) {
-        return value == null || value.isBlank();
+    static de.kvb.insthealthcom.api.model.PracticeStatus toModel(PracticeStatus e) {
+        return new de.kvb.insthealthcom.api.model.PracticeStatus()
+                .id(e.id)
+                .practiceName(e.practiceName)
+                .status(Status.fromValue(e.status))
+                .message(e.message)
+                .updatedAt(e.updatedAt);
     }
 }
