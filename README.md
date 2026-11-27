@@ -15,8 +15,9 @@ In situations of natural, medical or political crises, we - the associations of 
 
 **CrisisConnect** has two parts that talk to the same backend:
 
-- **Practice app** (Flutter): a practice reports *open / limited / closed* in one tap and
-  answers KVB surveys, even when the office computers are down.
+- **Practice app** (Flutter, [`apps/mobile`](apps/mobile/README.md)): a practice reads KVB
+  messages, answers KVB surveys and reports a disruption, even when the office computers
+  are down. Start there: [how to run it and install it on a phone](apps/mobile/README.md).
 - **KVB dashboard** (web): a live map of Bavarian practices. When a practice reports a
   disruption, KVB staff see where it is, draw the affected area, and with one click ask
   every practice within a chosen radius *"Can you work?"*. Answers come back live and

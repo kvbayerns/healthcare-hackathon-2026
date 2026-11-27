@@ -52,3 +52,6 @@ nb-configuration.xml
 
 # openapi-generator bookkeeping
 .openapi-generator/
+
+# Built web version of the practice app (scripts/build-web-app.sh)
+src/main/resources/META-INF/resources/app/

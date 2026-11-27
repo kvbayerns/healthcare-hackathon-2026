@@ -74,6 +74,11 @@ class S {
   String get enterPassword =>
       _t('Bitte Passwort eingeben.', 'Please enter your password.');
   String get signIn => _t('Anmelden', 'Sign in');
+  String get server => _t('Server-Adresse', 'Server address');
+  String get serverHint => _t('z. B. 10.39.0.135:8080 – leer = Demo',
+      'e.g. 10.39.0.135:8080 – empty = demo');
+  String get invalidServer =>
+      _t('Ungültige Server-Adresse.', 'Invalid server address.');
   String get demoAccess =>
       _t('Demo-Zugang: praxis / praxis', 'Demo login: praxis / praxis');
 
