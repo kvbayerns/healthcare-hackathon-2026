@@ -6,7 +6,7 @@ icons.moon = '<path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/>';
 icons.sun = '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>';
 icons.bell = '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z M10 20a2 2 0 0 0 4 0"/>';
 icons.bolt = '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>';
-const GROUPS = [['Monitor', 'Lagebild', ['overview', 'live', 'map']], ['Communicate', 'Kommunikation', ['messages', 'requests']], ['Manage', 'Verwaltung', ['add', 'register', 'reports', 'settings']]];
+const GROUPS = [['Monitor', 'Lagebild', ['overview', 'live', 'map', 'activity']], ['Communicate', 'Kommunikation', ['messages', 'requests']], ['Manage', 'Verwaltung', ['add', 'register', 'reports', 'settings']]];
 const isDark = () => document.documentElement.dataset.theme === 'dark';
 function setTheme(t) {
   document.documentElement.dataset.theme = t; localStorage.setItem('cc-theme', t);
@@ -59,6 +59,13 @@ document.addEventListener('click', async e => {
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && nc.open) { nc.open = false; drawNc(); document.querySelector('[data-v2="notif"]')?.focus(); } });
 
+// Connection badge: never let the dashboard look "live" while it only simulates.
+function connBadge() {
+  const on = window.CCAPI?.online, host = (window.CCAPI?.backend() || '').replace(/^https?:\/\//, '');
+  return `<button class="v2-conn ${on ? 'on' : 'off'}" data-v2="backend" title="${esc(on ? `${T('Backend', 'Backend')}: ${host}` : `${T('No backend', 'Kein Backend')}: ${host}${window.CCAPI?.error() ? ` (${window.CCAPI.error()})` : ''}`)}">
+    <i class="dot"></i><span>${on ? T('Live', 'Live') : T('Offline · demo', 'Offline · Demo')}${window.CCAPI?.queued() ? ` · ${window.CCAPI.queued()} ${T('queued', 'wartet')}` : ''}</span><small>${esc(host)}</small></button>`;
+}
+window.addEventListener('cc-conn', () => { const b = document.querySelector('[data-v2="backend"]'); if (b) b.outerHTML = connBadge(); });
 const mac = /Mac|iPhone|iPad/.test(navigator.platform);
 
 navPage = function () {
@@ -72,7 +79,7 @@ navPage = function () {
       <div class="v2-title"><span>CrisisConnect · ${T('Regional Healthcare Availability', 'Regionale Versorgungslage')}</span><h1>${T(cur[2], cur[3])}</h1></div><div class="spacer"></div>
       <button class="v2-search" data-v2="palette" aria-label="${T('Search or jump to', 'Suchen oder springen')}">${ico('search')}<span>${T('Search or jump to…', 'Suchen oder springen…')}</span><kbd>${mac ? '⌘' : 'Ctrl'} K</kbd></button>
       <select class="select region-select" id="scope" aria-label="${T('Region', 'Region')}">${groupOptions(state.scope)}</select>
-      <span class="live" title="${T('Last update', 'Letzte Aktualisierung')}"><i class="dot"></i>${state.updated}</span>
+      ${connBadge()}
       <div class="lang" aria-label="${T('Language', 'Sprache')}"><button data-lang="en" class="${state.lang === 'en' ? 'active' : ''}" aria-pressed="${state.lang === 'en'}">EN</button><button data-lang="de" class="${state.lang === 'de' ? 'active' : ''}" aria-pressed="${state.lang === 'de'}">DE</button></div>
       <button class="round v2-bell" data-v2="notif" aria-haspopup="dialog" aria-expanded="${nc.open}" title="${T('Notifications', 'Benachrichtigungen')}" aria-label="${T('Notifications', 'Benachrichtigungen')}${unreadN() ? ` (${unreadN()})` : ''}">${ico('bell')}${unreadN() ? `<b class="v2-badge">${unreadN() > 99 ? '99+' : unreadN()}</b>` : ''}</button>
       <button class="round" data-v2="theme" title="${isDark() ? T('Light mode', 'Heller Modus') : T('Dark mode', 'Dunkler Modus')}" aria-label="${isDark() ? T('Light mode', 'Heller Modus') : T('Dark mode', 'Dunkler Modus')}" aria-pressed="${isDark()}">${ico(isDark() ? 'sun' : 'moon')}</button>
@@ -127,6 +134,12 @@ document.addEventListener('keydown', e => {
 });
 pal.addEventListener('input', () => { sel = 0; draw(); });
 pal.addEventListener('click', e => { const li = e.target.closest('li[data-i]'); if (li) run(Number(li.dataset.i)); else if (e.target === pal) pal.close(); });
+document.addEventListener('click', e => {
+  if (e.target.closest('[data-v2="backend"]')) {
+    const cur = window.CCAPI.backend(), v = prompt(T(`Backend address (empty = this server).\nNow: ${cur}`, `Backend-Adresse (leer = dieser Server).\nAktuell: ${cur}`), cur === location.origin ? '' : cur);
+    if (v !== null && !window.CCAPI.setBackend(v)) notify(T('Invalid address.', 'Ungültige Adresse.'));
+  }
+});
 document.addEventListener('click', e => { if (e.target.closest('[data-v2="notif"]')) { nc.open = !nc.open; drawNc(); if (nc.open) ncPanel.querySelector('button')?.focus(); } if (e.target.closest('[data-v2="palette"]')) openPalette(); if (e.target.closest('[data-v2="theme"]')) setTheme(isDark() ? 'light' : 'dark'); });
 
 render();

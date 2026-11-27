@@ -316,7 +316,7 @@ function rightPanel() {
     <div class="cc-kgrid"><div><b style="color:${SCOL[1]}">${fmt(a.unavailable)}</b>${label('unavailable')}</div><div><b>${fmt(a.unknown)}</b>${label('unknown')}</div><div><b style="color:var(--blue)">${fmt(act.length)}</b>${T('Active incidents', 'Aktive Lagen')}</div></div>
     ${proposals().map((p, i) => `<div class="cc-proposal" role="alert"><span class="cc-chip" style="--c:${p.status === 'CLOSED' ? SCOL[1] : '#e0a100'}">${p.status === 'CLOSED' ? T('Closed', 'Geschlossen') : T('Limited', 'Eingeschränkt')}</span>
       ${TYPES[p.type] ? `<span class="cc-chip" style="--c:${TYPES[p.type][0]}">${typeName(p.type)}</span>` : ''}<b>${esc(p.name)}</b><span class="tiny muted">${T('reported via the app at', 'meldet über die App um')} ${esc(p.time.slice(11, 16))}${p.message ? ` · „${esc(p.message)}“` : ''}</span>
-      <div class="buttonrow"><button class="primary" data-cc="fromProposal" data-k="${i}">${T('Create incident from report', 'Lage aus Meldung anlegen')}</button><button data-cc="dismissProposal" data-k="${i}">${T('Dismiss', 'Verwerfen')}</button></div></div>`).join('')}
+      <div class="buttonrow"><button class="primary" data-cc="fromProposal" data-k="${i}">${T('Create incident from report', 'Lage aus Meldung anlegen')}</button>${p.disruptionId ? `<button data-cc="closeDisruption" data-k="${i}" title="${T('Marks the disruption resolved for the practice too', 'Markiert die Störung auch für die Praxis als behoben')}">${T('Close (KVB)', 'Schließen (KVB)')}</button>` : ''}<button data-cc="dismissProposal" data-k="${i}">${T('Dismiss', 'Verwerfen')}</button></div></div>`).join('')}
     <button class="primary cc-wide" data-cc="new">+ ${T('New incident', 'Neue Lage')}</button>
     <h3>${T('Active incidents', 'Aktive Lagen')}</h3>
     ${act.length ? act.map(i => { const s = areaStats(inArea(i)); return `<button class="cc-inc" data-cc="select" data-id="${i.id}" style="--c:${TYPES[i.type][0]}"><span class="cc-chip">${typeName(i.type)}</span><b>${esc(i.name)}</b><span class="tiny muted">${i.r} km · ${fmt(s.total)} ${T('practices', 'Praxen')} · ${pct(s.available, s.total)}% ${T('available', 'verfügbar')}</span>${bar(s)}</button>`; }).join('') : `<p class="muted tiny">${T('No active incidents. Create one to target doctors in an affected area.', 'Keine aktiven Lagen. Legen Sie eine an, um Ärzte im betroffenen Gebiet anzusprechen.')}</p>`}`;
@@ -441,6 +441,7 @@ document.addEventListener('click', e => {
     watch: () => ui.watch = !ui.watch,
     fromProposal: () => { const p = proposals()[k]; if (!p) return; proposals().splice(k, 1); save(); startDraft(p.office, TYPES[p.type] ? p.type : 'other', p.time); },
     dismissProposal: () => { proposals().splice(k, 1); save(); },
+    closeDisruption: () => { const p = proposals()[k]; if (p?.disruptionId && confirm(T(`Close the disruption of ${p.name}? The practice sees it as resolved.`, `Störung von ${p.name} schließen? Die Praxis sieht sie als behoben.`))) window.CCAPI.closeDisruption(p.disruptionId).catch(() => notify(T('Backend not reachable.', 'Backend nicht erreichbar.'))); },
     cancel: () => ui.draft = null,
     type: () => { ui.draft.type = k; if (!ui.draft.touched && ui.draft.lon != null) ui.draft.name = `${typeName(k)} – ${nearestCity(ui.draft.lon, ui.draft.lat)}`; },
     activate: () => {

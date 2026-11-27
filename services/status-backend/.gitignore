@@ -52,3 +52,6 @@ nb-configuration.xml
 
 # openapi-generator bookkeeping
 .openapi-generator/
+
+# Persistent dev database (H2 file)
+/data/

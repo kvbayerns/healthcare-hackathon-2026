@@ -1,0 +1,38 @@
+package de.kvb.insthealthcom;
+
+import io.quarkus.hibernate.orm.panache.PanacheEntity;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
+
+import java.time.Instant;
+
+/** A disruption reported by a practice; shared by all its devices and visible to the KVB (requirements S1-S5). */
+@Entity
+@Table(name = "disruption", uniqueConstraints = @UniqueConstraint(columnNames = {"practiceName", "clientId"}))
+public class DisruptionEntity extends PanacheEntity {
+
+    @Column(nullable = false, length = 200)
+    public String practiceName;
+
+    /** Wire key: flood, power, storm, fire, epidemic, comms, chemical, defence, other. */
+    @Column(nullable = false, length = 20)
+    public String kind;
+
+    @Column(length = 200)
+    public String note;
+
+    /** Device-generated id, so an offline retry is not counted twice (S5). */
+    @Column(length = 80)
+    public String clientId;
+
+    @Column(nullable = false)
+    public Instant reportedAt = Instant.now();
+
+    public Instant resolvedAt;
+
+    /** "practice" or "kvb". */
+    @Column(length = 10)
+    public String resolvedBy;
+}

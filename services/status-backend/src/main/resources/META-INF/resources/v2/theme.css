@@ -317,3 +317,30 @@ html[data-theme=dark] .v2 .cm-side{background:#0f2440}
 html[data-theme=dark] .v2 .nc-list li.k-status.closed .nc-ic{background:#4a1520}
 html[data-theme=dark] .v2 .nc-list li.k-status.limited .nc-ic{background:#3a2c08;color:#f5b02b}
 html[data-theme=dark] .v2 .nc-ic{color:var(--teal)}
+
+/* Backend connection badge */
+.v2-conn{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:99px;border:0!important;font-size:13px;font-weight:600;white-space:nowrap;max-width:260px}
+.v2-conn small{font-weight:500;opacity:.75;overflow:hidden;text-overflow:ellipsis}
+.v2-conn .dot{width:8px;height:8px;flex:none}
+.v2-conn.on{background:var(--tint-2)!important;color:var(--teal-d)}
+.v2-conn.on .dot{background:#1f9d55;animation:cc-ping 1.8s infinite}
+.v2-conn.off{background:#fff3d6!important;color:#7a4a00}
+.v2-conn.off .dot{background:#e39b00}
+html[data-theme=dark] .v2 .v2-conn.off{background:#3a2c08!important;color:#f5c66b}
+@media(max-width:1250px){.v2-conn small{display:none}}
+
+/* Practice activity page (activity.js) */
+.act-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
+.act-kpi { display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; }
+.act-kpi b { font-size: 26px; line-height: 1.1; }
+.act-red { color: #d94246; font-weight: 600; }
+.badge.act-on { background: rgba(31, 157, 85, .14); color: #1f9d55; }
+.act-sel td { background: rgba(6, 70, 167, .06); }
+.act-tl { margin-top: 14px; }
+.act-list { list-style: none; margin: 8px 0 0; padding: 0; }
+.act-list li { display: grid; grid-template-columns: 30px 1fr auto; gap: 10px; align-items: start; padding: 9px 0; border-top: 1px solid var(--line, rgba(127, 127, 127, .18)); }
+.act-list li > i { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--c) 15%, transparent); color: var(--c); }
+.act-list li > i .ico { width: 15px; height: 15px; }
+.act-list li.act-ongoing b { color: #d94246; }
+.act-list time { white-space: nowrap; }
+@media (max-width: 900px) { .act-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

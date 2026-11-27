@@ -1,0 +1,143 @@
+package de.kvb.insthealthcom;
+
+import de.kvb.insthealthcom.api.ActivityApi;
+import de.kvb.insthealthcom.api.model.PracticeActivity;
+import de.kvb.insthealthcom.api.model.TimelineEvent;
+import jakarta.ws.rs.NotFoundException;
+import jakarta.ws.rs.core.Response;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+
+/**
+ * Reachability and history per practice login (contracts/openapi.yaml, tag activity). Everything is derived from
+ * rows that already exist (tokens, statuses, disruptions, messages, answers, notes) plus {@link OfflinePeriod}.
+ * shortcut: computed per request over all rows; fine for hundreds of logins, add aggregates when it grows.
+ */
+public class ActivityResource implements ActivityApi {
+
+    private static final int TIMELINE_MAX = 300;
+
+    @Override
+    public Response listPracticeActivity() {
+        Instant now = Instant.now();
+        List<KvbMessage> surveys = KvbMessage.<KvbMessage>listAll().stream().filter(m -> !m.options.isEmpty()).toList();
+        Map<Long, List<MessageAnswer>> answers = MessageAnswer.<MessageAnswer>listAll().stream().collect(Collectors.groupingBy(a -> a.messageId));
+        List<PracticeActivity> out = new ArrayList<>();
+        for (PracticeAccount a : PracticeAccount.<PracticeAccount>list("order by practiceName")) {
+            boolean online = Presence.online(a);
+            int answered = 0, unanswered = 0;
+            Long oldest = null;
+            long responseSum = 0;
+            for (KvbMessage m : surveys) {
+                if (!reaches(m, a)) {
+                    continue;
+                }
+                MessageAnswer ans = answers.getOrDefault(m.id, List.of()).stream().filter(x -> x.practiceName.equals(a.practiceName)).findFirst().orElse(null);
+                if (ans != null) {
+                    answered++;
+                    responseSum += Math.max(0, seconds(m.sentAt, ans.answeredAt));
+                } else {
+                    unanswered++;
+                    long waiting = seconds(m.sentAt, now);
+                    oldest = oldest == null ? waiting : Math.max(oldest, waiting);
+                }
+            }
+            PracticeStatus last = PracticeStatus.find("practiceName = ?1 order by updatedAt desc", a.practiceName).firstResult();
+            out.add(new PracticeActivity().username(a.username).practiceName(a.practiceName).online(online).lastSeenAt(a.lastSeenAt)
+                    .offlineSinceSeconds(!online && a.lastSeenAt != null ? seconds(a.lastSeenAt, now) : null)
+                    .blocked(a.blocked)
+                    .devices((int) DeviceToken.count("accountId = ?1 and revokedAt is null", a.id))
+                    .openDisruptions((int) DisruptionEntity.count("practiceName = ?1 and resolvedAt is null", a.practiceName))
+                    .surveys(answered + unanswered).answered(answered).unanswered(unanswered).oldestUnansweredSeconds(oldest)
+                    .avgResponseSeconds(answered == 0 ? null : responseSum / answered)
+                    .offlineSeconds24h(offlineLast24h(a, now))
+                    .lastStatus(last == null ? null : last.status).lastStatusAt(last == null ? null : last.updatedAt));
+        }
+        return Response.ok(out).build();
+    }
+
+    @Override
+    public Response getPracticeTimeline(String username) {
+        PracticeAccount a = username == null ? null : PracticeAccount.byUsername(username.strip().toLowerCase());
+        if (a == null) {
+            throw new NotFoundException();
+        }
+        Instant now = Instant.now();
+        String name = a.practiceName;
+        List<TimelineEvent> ev = new ArrayList<>();
+        ev.add(event(a.createdAt, "account", "Login issued by the KVB", null, null));
+        for (DeviceToken t : DeviceToken.<DeviceToken>list("accountId", a.id)) {
+            ev.add(event(t.createdAt, "login", "Signed in", t.deviceName, null));
+            if (t.revokedAt != null) {
+                ev.add(event(t.revokedAt, "logout", a.blocked ? "Signed out / blocked" : "Signed out", t.deviceName, null));
+            }
+        }
+        for (OfflinePeriod p : OfflinePeriod.<OfflinePeriod>list("accountId = ?1", a.id)) {
+            ev.add(event(p.fromAt, "offline", "App offline", null, seconds(p.fromAt, p.toAt)));
+        }
+        if (a.lastSeenAt != null && !Presence.online(a)) {
+            ev.add(event(a.lastSeenAt, "offline", "App offline (still)", null, seconds(a.lastSeenAt, now)).ongoing(true));
+        }
+        for (PracticeStatus s : PracticeStatus.<PracticeStatus>list("practiceName", name)) {
+            ev.add(event(s.updatedAt, "status", "Status: " + s.status, s.message, null));
+        }
+        for (DisruptionEntity d : DisruptionEntity.<DisruptionEntity>list("practiceName", name)) {
+            ev.add(event(d.reportedAt, "disruption", "Disruption reported: " + DisruptionsResource.LABELS.getOrDefault(d.kind, d.kind), d.note, null).ongoing(d.resolvedAt == null));
+            if (d.resolvedAt != null) {
+                ev.add(event(d.resolvedAt, "disruption_resolved", "Disruption resolved: " + DisruptionsResource.LABELS.getOrDefault(d.kind, d.kind) + ("kvb".equals(d.resolvedBy) ? " (by the KVB)" : ""),
+                        null, seconds(d.reportedAt, d.resolvedAt)));
+            }
+        }
+        for (KvbMessage m : KvbMessage.<KvbMessage>list("select distinct m from KvbMessage m left join m.recipients r where m.audienceAll = true or r = ?1", name)) {
+            if (m.sentAt.isBefore(a.createdAt)) {
+                continue; // sent before this practice had a login
+            }
+            ev.add(event(m.sentAt, "message", (m.options.isEmpty() ? "KVB message: " : "KVB survey: ") + m.title, m.body, null));
+            if (m.options.isEmpty()) {
+                continue;
+            }
+            MessageAnswer ans = MessageAnswer.findFor(m.id, name);
+            if (ans != null) {
+                ev.add(event(ans.answeredAt, "answer", "Replied \"" + ans.answer + "\" to: " + m.title, null, Math.max(0, seconds(m.sentAt, ans.answeredAt))));
+            } else {
+                ev.add(event(now, "no_answer", "No reply yet to: " + m.title, null, seconds(m.sentAt, now)).ongoing(true));
+            }
+        }
+        for (KvbNote n : KvbNote.<KvbNote>list("practiceName", name)) {
+            ev.add(event(n.sentAt, "note", "Message to the KVB", n.text, null));
+        }
+        ev.sort(Comparator.comparing(TimelineEvent::getAt).reversed());
+        return Response.ok(ev.size() > TIMELINE_MAX ? ev.subList(0, TIMELINE_MAX) : ev).build();
+    }
+
+    /** Surveys addressed to this practice after its login existed (same rule as the practice inbox). */
+    private static boolean reaches(KvbMessage m, PracticeAccount a) {
+        return !m.sentAt.isBefore(a.createdAt) && (m.audienceAll || m.recipients.contains(a.practiceName));
+    }
+
+    static long offlineLast24h(PracticeAccount a, Instant now) {
+        Instant from = now.minus(Duration.ofHours(24));
+        long sum = 0;
+        for (OfflinePeriod p : OfflinePeriod.<OfflinePeriod>list("accountId = ?1 and toAt > ?2", a.id, from)) {
+            sum += seconds(p.fromAt.isBefore(from) ? from : p.fromAt, p.toAt);
+        }
+        if (a.lastSeenAt != null && !Presence.online(a)) {
+            sum += seconds(a.lastSeenAt.isBefore(from) ? from : a.lastSeenAt, now);
+        }
+        return sum;
+    }
+
+    private static long seconds(Instant from, Instant to) {
+        return Duration.between(from, to).toSeconds();
+    }
+
+    private static TimelineEvent event(Instant at, String type, String text, String detail, Long duration) {
+        return new TimelineEvent().at(at).type(type).text(text).detail(detail).durationSeconds(duration).ongoing(false);
+    }
+}
