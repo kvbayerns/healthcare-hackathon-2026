@@ -15,6 +15,29 @@ In situations of natural, medical or political crises, we - the associations of 
 
 _Describe your solution in a few sentences._
 
+## Repository structure
+
+The repository is organized by independently buildable components so work can
+be split across the mobile, backend and integration tracks. The code folders
+below are landing zones; existing application code has not been moved as part
+of this scaffold.
+
+```text
+apps/mobile/                  Flutter client
+services/status-backend/      Quarkus API and its current dashboard
+contracts/                    Shared API contract
+docs/                         Challenge and project documentation
+testdata/synthetic/           Synthetic-only demo and test data
+scripts/                      Shared developer commands
+infra/local/                  Local development infrastructure
+presentation/                 Final slides and demo materials
+```
+
+Coordinate API changes through `contracts/` before implementing them in both
+the client and backend. Keep the dashboard with the backend while it is served
+as a static backend resource. Use synthetic data only; never commit real
+patient data, credentials or tokens.
+
 ## How to run
 
 _Describe how to set up and run your solution._
