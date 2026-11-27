@@ -239,3 +239,48 @@ html[data-theme=dark] .v2 .maplibregl-ctrl-attrib{background:#0c1f37cc;color:var
 html[data-theme=dark] .v2 .maplibregl-ctrl-attrib a{color:var(--teal-d)}
 html[data-theme=dark] .v2 .maplibregl-ctrl-attrib-button{filter:invert(1)}
 html[data-theme=dark] .v2 .trend polygon{fill:#24952b;opacity:.16}
+
+/* Pin the colour scheme to the chosen theme (the page declares light+dark support) */
+html[data-theme=light]{color-scheme:light}
+.v2{--surface:#fff}
+.v2 dialog{background:var(--surface);color:var(--ink)}
+
+/* ===== Refinement pass (Apple-HIG-inspired: quiet surfaces, hairlines, pill segmented controls, spring motion) ===== */
+.v2{--bg:#f4f6f8;--hair:rgba(0,37,77,.09);--fill:#eef2f6;--r:16px;--spring:cubic-bezier(.32,.72,0,1);
+  --shadow:0 1px 1px rgba(0,37,77,.03),0 2px 6px rgba(0,37,77,.04),0 10px 24px -12px rgba(0,37,77,.10)}
+html[data-theme=dark] .v2{--hair:rgba(255,255,255,.08);--fill:#12294a}
+.v2 h1,.v2 h2,.v2 .v2-title h1{letter-spacing:-.015em}
+.v2 .main{padding:28px 32px}
+.v2 .card{border-color:var(--hair);border-radius:var(--r);box-shadow:var(--shadow)}
+.v2 .card:hover{border-color:var(--hair);box-shadow:0 1px 1px rgba(0,37,77,.03),0 6px 14px rgba(0,37,77,.06),0 18px 36px -18px rgba(0,37,77,.18)}
+.v2 .header{background:rgba(244,246,248,.78);border-bottom:1px solid var(--hair);backdrop-filter:saturate(1.8) blur(20px);-webkit-backdrop-filter:saturate(1.8) blur(20px)}
+html[data-theme=dark] .v2 .header{background:rgba(7,22,41,.78)}
+.v2 button,.v2 .btn{border-radius:10px;transition:background-color .2s var(--spring),box-shadow .2s var(--spring),transform .25s var(--spring),border-color .2s}
+.v2 button:active:not(:disabled){transform:scale(.97)}
+.v2 .primary{border-radius:12px;box-shadow:0 1px 2px rgba(0,37,77,.2),inset 0 1px 0 rgba(255,255,255,.08)}
+/* Pill segmented controls (type, view, language) */
+.v2 .seg,.v2 .lang{display:inline-flex;gap:2px;padding:3px;border:0;border-radius:11px;background:var(--fill)}
+.v2 .seg button,.v2 .lang button{border:0;border-radius:8px;background:transparent;color:var(--muted);font-weight:600}
+.v2 .seg button:hover,.v2 .lang button:hover{background:transparent;color:var(--ink)}
+.v2 .seg button.active,.v2 .lang button.active{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08),0 2px 8px -2px rgba(0,37,77,.14)}
+html[data-theme=dark] .v2 .seg button.active,html[data-theme=dark] .v2 .lang button.active{background:#244a75;color:#fff}
+/* Filled inputs with a clear focus ring */
+.v2 .select,.v2 .formgrid input,.v2 .formgrid select,.v2 .formgrid textarea,.v2 .cm-col input[name=title],.v2 .cm-col textarea,.v2 .cc-label input,.v2 .toolbar input{background:var(--fill);border:1px solid transparent;border-radius:10px}
+.v2 .select:focus-visible,.v2 input:focus-visible,.v2 textarea:focus-visible{outline:none;border-color:var(--teal);box-shadow:0 0 0 4px rgba(100,195,204,.28);background:var(--surface)}
+/* Dialogs & toasts */
+.v2 dialog#modal{border:0;border-radius:22px;padding:28px;box-shadow:0 0 0 1px var(--hair),0 24px 80px -20px rgba(0,20,45,.45);animation:v2-sheet .38s var(--spring)}
+@keyframes v2-sheet{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:none}}
+.v2 dialog#modal h2{font-size:22px;letter-spacing:-.02em}
+.v2 .toast{border:0;border-radius:14px;background:rgba(0,37,77,.92);backdrop-filter:blur(16px);box-shadow:0 12px 32px -12px rgba(0,20,45,.5);animation:v2-sheet .35s var(--spring)}
+/* Live map panels: same quiet surfaces */
+.v2 .cc-panel,.v2 .cc-legend{border-color:var(--hair);box-shadow:var(--shadow)}
+.v2 .cc-left{border-radius:14px}
+.v2 .cc-tog{border-radius:9px}
+.v2 .cc-kgrid>div{border-radius:12px}
+.v2 .cc-actions button{border-radius:14px;border-color:var(--hair)}
+.v2 .cc-feed{border-radius:16px}
+.v2 .cm-side{border-radius:18px;background:var(--fill)}
+html[data-theme=dark] .v2 .cm-side{background:#0f2440}
+.v2 .cm-map{border-color:var(--hair);border-radius:14px}
+.v2 .viz-kpi{border-radius:var(--r)}
+.v2 .nav{transition:background-color .2s var(--spring),color .2s}
