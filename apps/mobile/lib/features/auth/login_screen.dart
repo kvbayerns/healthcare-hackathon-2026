@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../core/auth/auth_scope.dart';
+import '../../core/i18n/language_button.dart';
+import '../../core/i18n/strings.dart';
 
 /// Loginmaske. Kennt nur den [AuthController], nicht den Server dahinter.
 class LoginScreen extends StatefulWidget {
@@ -43,8 +45,13 @@ class _LoginScreenState extends State<LoginScreen> {
     final theme = Theme.of(context);
     final auth = AuthScope.of(context);
     final error = auth.errorMessage;
+    final s = S.of(context);
 
     return Scaffold(
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        actions: const [LanguageButton(), SizedBox(width: 8)],
+      ),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -64,7 +71,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                       const SizedBox(height: 16),
                       Text(
-                        'Statusmeldung',
+                        s.appTitle,
                         textAlign: TextAlign.center,
                         style: theme.textTheme.headlineSmall?.copyWith(
                           fontWeight: FontWeight.bold,
@@ -72,7 +79,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        'Bitte melden Sie sich an.',
+                        s.loginPrompt,
                         textAlign: TextAlign.center,
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
@@ -86,13 +93,13 @@ class _LoginScreenState extends State<LoginScreen> {
                         autocorrect: false,
                         textInputAction: TextInputAction.next,
                         autofillHints: const [AutofillHints.username],
-                        decoration: const InputDecoration(
-                          labelText: 'Benutzername',
-                          prefixIcon: Icon(Icons.person_outline),
+                        decoration: InputDecoration(
+                          labelText: s.username,
+                          prefixIcon: const Icon(Icons.person_outline),
                         ),
                         validator: (value) =>
                             (value == null || value.trim().isEmpty)
-                                ? 'Bitte Benutzername eingeben.'
+                                ? s.enterUsername
                                 : null,
                       ),
                       const SizedBox(height: 16),
@@ -104,12 +111,12 @@ class _LoginScreenState extends State<LoginScreen> {
                         autofillHints: const [AutofillHints.password],
                         onFieldSubmitted: (_) => _submit(),
                         decoration: InputDecoration(
-                          labelText: 'Passwort',
+                          labelText: s.password,
                           prefixIcon: const Icon(Icons.lock_outline),
                           suffixIcon: IconButton(
                             tooltip: _obscurePassword
-                                ? 'Passwort anzeigen'
-                                : 'Passwort verbergen',
+                                ? s.showPassword
+                                : s.hidePassword,
                             icon: Icon(
                               _obscurePassword
                                   ? Icons.visibility_outlined
@@ -121,12 +128,12 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                         ),
                         validator: (value) => (value == null || value.isEmpty)
-                            ? 'Bitte Passwort eingeben.'
+                            ? s.enterPassword
                             : null,
                       ),
                       if (error != null) ...[
                         const SizedBox(height: 16),
-                        _ErrorBanner(message: error),
+                        _ErrorBanner(message: s.error(error)),
                       ],
                       const SizedBox(height: 24),
                       FilledButton(
@@ -137,11 +144,11 @@ class _LoginScreenState extends State<LoginScreen> {
                                 width: 22,
                                 child: CircularProgressIndicator(strokeWidth: 2.5),
                               )
-                            : const Text('Anmelden'),
+                            : Text(s.signIn),
                       ),
                       const SizedBox(height: 24),
                       Text(
-                        'Demo-Zugang: admin / admin',
+                        s.demoAccess,
                         textAlign: TextAlign.center,
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,

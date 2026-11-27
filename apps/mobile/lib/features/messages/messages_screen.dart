@@ -1,23 +1,34 @@
 import 'package:flutter/material.dart';
 
+import '../../core/i18n/strings.dart';
 import '../../core/messages/message_inbox.dart';
 import '../../core/messages/messages_controller.dart';
 
-/// Nachrichten der KVB, neueste zuerst. Abfragen mit einem Tipp beantworten.
+/// Liste von KVB-Nachrichten einer Art (Umfragen oder Meldungen).
+///
+/// Umfragen: offene zuerst, direkt mit einem Tipp beantwortbar.
 class MessagesScreen extends StatelessWidget {
-  const MessagesScreen({super.key, required this.controller});
+  const MessagesScreen({
+    super.key,
+    required this.controller,
+    required this.kind,
+  });
 
   final MessagesController controller;
+  final MessageKind kind;
 
   @override
   Widget build(BuildContext context) {
+    final s = S.of(context);
+    final survey = kind == MessageKind.survey;
+    final empty = survey ? s.noSurveys : s.noMessages;
     return Scaffold(
-      appBar: AppBar(title: const Text('Nachrichten der KVB')),
+      appBar: AppBar(title: Text(survey ? s.surveys : s.messages)),
       body: SafeArea(
         child: ListenableBuilder(
           listenable: controller,
           builder: (context, _) {
-            final messages = controller.messages;
+            final messages = controller.messagesOf(kind);
             final error = controller.errorMessage;
 
             return RefreshIndicator(
@@ -26,7 +37,7 @@ class MessagesScreen extends StatelessWidget {
                 padding: const EdgeInsets.all(16),
                 children: [
                   if (error != null) ...[
-                    _ErrorBanner(message: error),
+                    MessagesErrorBanner(message: s.error(error)),
                     const SizedBox(height: 12),
                   ],
                   if (messages.isEmpty)
@@ -34,14 +45,12 @@ class MessagesScreen extends StatelessWidget {
                       padding: const EdgeInsets.only(top: 80),
                       child: Center(
                         child: Text(
-                          controller.isLoading
-                              ? 'Nachrichten werden geladen …'
-                              : 'Keine Nachrichten der KVB.',
+                          controller.isLoading ? s.loading : empty,
                         ),
                       ),
                     ),
                   for (final message in messages) ...[
-                    _MessageCard(message: message, controller: controller),
+                    MessageCard(message: message, controller: controller),
                     const SizedBox(height: 12),
                   ],
                 ],
@@ -54,20 +63,24 @@ class MessagesScreen extends StatelessWidget {
   }
 }
 
-class _MessageCard extends StatelessWidget {
-  const _MessageCard({required this.message, required this.controller});
+/// Karte für eine KVB-Nachricht; Abfragen direkt beantwortbar.
+class MessageCard extends StatelessWidget {
+  const MessageCard({super.key, required this.message, required this.controller});
 
   final KvbMessage message;
   final MessagesController controller;
 
   Future<void> _answer(BuildContext context, String option) async {
+    final s = S.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final error = await controller.answer(message, option);
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text(error ?? 'Antwort „$option“ an die KVB gesendet.'),
+          content: Text(
+            error == null ? s.answerSent(option) : s.error(error),
+          ),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -76,6 +89,7 @@ class _MessageCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final s = S.of(context);
     final isSurvey = message.kind == MessageKind.survey;
     final busy = controller.isAnswering(message.id);
     final answer = message.answer;
@@ -100,7 +114,7 @@ class _MessageCard extends StatelessWidget {
                 ),
                 const SizedBox(width: 6),
                 Text(
-                  '${isSurvey ? 'Abfrage' : 'Information'} · '
+                  '${isSurvey ? s.survey : s.information} · '
                   '${_formatTime(context, message.sentAt)}',
                   style: theme.textTheme.labelMedium,
                 ),
@@ -139,7 +153,7 @@ class _MessageCard extends StatelessWidget {
                 children: [
                   Icon(Icons.check_circle, size: 18, color: Colors.green.shade700),
                   const SizedBox(width: 6),
-                  Expanded(child: Text('Ihre Antwort: $answer')),
+                  Expanded(child: Text(s.yourAnswer(answer))),
                 ],
               ),
             ],
@@ -150,8 +164,8 @@ class _MessageCard extends StatelessWidget {
   }
 }
 
-class _ErrorBanner extends StatelessWidget {
-  const _ErrorBanner({required this.message});
+class MessagesErrorBanner extends StatelessWidget {
+  const MessagesErrorBanner({super.key, required this.message});
 
   final String message;
 

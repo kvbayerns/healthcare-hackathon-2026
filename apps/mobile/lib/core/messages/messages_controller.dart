@@ -34,6 +34,16 @@ class MessagesController extends ChangeNotifier {
   String? get errorMessage => _errorMessage;
   bool get isLoading => _isLoading;
   int get openCount => _messages.where((m) => m.needsAnswer).length;
+
+  /// Nachrichten einer Art. Umfragen: offene zuerst, sonst neueste zuerst.
+  List<KvbMessage> messagesOf(MessageKind kind) {
+    final list = _messages.where((m) => m.kind == kind).toList()
+      ..sort((a, b) {
+        if (a.needsAnswer != b.needsAnswer) return a.needsAnswer ? -1 : 1;
+        return b.sentAt.compareTo(a.sentAt);
+      });
+    return list;
+  }
   bool isAnswering(String messageId) => _answering.contains(messageId);
 
   void start() {
