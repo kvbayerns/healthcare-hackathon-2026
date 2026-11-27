@@ -4,7 +4,8 @@ import 'auth_service.dart';
 
 /// Demo-Auth ohne Server.
 ///
-/// Zugangsdaten: `admin` / `admin` (Rolle: Administrator).
+/// Zugangsdaten: `admin` / `admin` (Rolle: Administrator) und
+/// `praxis` / `praxis` (Demo-Praxis).
 /// Das ist ausschließlich für Hackathon-Demos gedacht – niemals produktiv
 /// verwenden, die Credentials landen im Binary.
 class MockAuthService implements AuthService {
@@ -18,6 +19,12 @@ class MockAuthService implements AuthService {
       password: 'admin',
       displayName: 'Demo Administrator',
       roles: {AuthRole.admin, AuthRole.user},
+    ),
+    // Demo-Praxis für Präsentationen (Name geht als practiceName ans Backend).
+    'praxis': _DemoAccount(
+      password: 'praxis',
+      displayName: 'Praxis Dr. Huber',
+      roles: {AuthRole.user},
     ),
   };
 

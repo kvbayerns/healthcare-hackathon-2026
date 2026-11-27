@@ -1,0 +1,26 @@
+name: Status Backend Docker Build
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - services/status-backend/**
+
+permissions:
+  contents: read
+
+jobs:
+  docker-build:
+    name: Build status-backend image
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: >-
+          docker build
+          --file services/status-backend/Dockerfile
+          --tag status-backend:ci
+          services/status-backend

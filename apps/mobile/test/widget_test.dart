@@ -25,8 +25,8 @@ void main() {
 
     await login(tester);
 
-    expect(find.widgetWithText(FilledButton, 'OK'), findsOneWidget);
-    expect(find.widgetWithText(FilledButton, 'Problem'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Geöffnet'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Geschlossen'), findsOneWidget);
     expect(find.text('Demo Administrator'), findsOneWidget);
     // Rolle aus dem Login wird angezeigt.
     expect(find.text('Administrator'), findsOneWidget);
@@ -42,19 +42,19 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Benutzername oder Passwort ist falsch.'), findsOneWidget);
-    expect(find.widgetWithText(FilledButton, 'OK'), findsNothing);
+    expect(find.widgetWithText(FilledButton, 'Geöffnet'), findsNothing);
   });
 
-  testWidgets('OK-Button bestätigt die Meldung lokal', (tester) async {
+  testWidgets('Geöffnet-Button bestätigt die Meldung lokal', (tester) async {
     await tester.pumpWidget(KvbStatusApp(authController: buildController()));
     await tester.pumpAndSettle();
     await login(tester);
 
-    await tester.tap(find.widgetWithText(FilledButton, 'OK'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Geöffnet'));
     await tester.pump();
 
     expect(
-      find.text('OK wurde gemeldet (lokal, ohne Server).'),
+      find.text('Geöffnet wurde gemeldet (lokal, ohne Server).'),
       findsOneWidget,
     );
   });
@@ -76,11 +76,11 @@ void main() {
       findsNothing,
     );
 
-    await tester.tap(find.widgetWithText(FilledButton, 'Problem'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Geschlossen'));
     await tester.pumpAndSettle();
 
-    expect(sender.sent, [StatusKind.problem]);
-    expect(find.text('Problem wurde gemeldet.'), findsOneWidget);
+    expect(sender.sent, [StatusKind.closed]);
+    expect(find.text('Geschlossen wurde gemeldet.'), findsOneWidget);
   });
 
   testWidgets('Fehler beim Senden wird angezeigt', (tester) async {
@@ -96,7 +96,7 @@ void main() {
     await tester.pumpAndSettle();
     await login(tester);
 
-    await tester.tap(find.widgetWithText(FilledButton, 'OK'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Geöffnet'));
     await tester.pumpAndSettle();
 
     expect(
@@ -119,12 +119,12 @@ void main() {
     await tester.pumpAndSettle();
     await login(tester);
 
-    await tester.tap(find.widgetWithText(FilledButton, 'Problem'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Geschlossen'));
     await tester.pump();
 
     // Kein Overflow: Flutter wirft bei Layout-Fehlern eine Exception,
     // die den Test scheitern lassen würde.
-    expect(find.widgetWithText(FilledButton, 'Problem'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Geschlossen'), findsOneWidget);
   });
 }
 
