@@ -18,13 +18,12 @@ _Describe your solution in a few sentences._
 ## Repository structure
 
 The repository is organized by independently buildable components so work can
-be split across the mobile, backend and integration tracks. The code folders
-below are landing zones; existing application code has not been moved as part
-of this scaffold.
+be split across the mobile, backend and integration tracks. The Flutter client
+is runnable; the backend and shared API contract remain landing zones.
 
 ```text
-apps/mobile/                  Flutter client
-services/status-backend/      Quarkus API and its current dashboard
+apps/mobile/                  Flutter status-reporting client
+services/status-backend/      Quarkus API landing zone
 contracts/                    Shared API contract
 docs/                         Challenge and project documentation
 testdata/synthetic/           Synthetic-only demo and test data
@@ -40,7 +39,17 @@ patient data, credentials or tokens.
 
 ## How to run
 
-_Describe how to set up and run your solution._
+Run the mobile app in local demo mode (no backend required):
+
+```bash
+cd apps/mobile
+flutter pub get
+flutter run
+flutter test
+```
+
+See [`apps/mobile/README.md`](apps/mobile/README.md) for backend configuration
+and platform notes. The demo uses synthetic/non-patient data only.
 
 ## Demo
 
