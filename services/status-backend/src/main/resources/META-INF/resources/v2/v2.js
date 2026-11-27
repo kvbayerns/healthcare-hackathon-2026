@@ -8,7 +8,7 @@ icons.bolt = '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>';
 const GROUPS = [['Monitor', 'Lagebild', ['overview', 'live', 'map']], ['Communicate', 'Kommunikation', ['messages', 'requests']], ['Manage', 'Verwaltung', ['add', 'register', 'reports', 'settings']]];
 const isDark = () => document.documentElement.dataset.theme === 'dark';
 function setTheme(t) {
-  document.documentElement.dataset.theme = t; localStorage.setItem('cc-theme', t);
+  document.documentElement.dataset.theme = t; state.theme = t; save();
   document.querySelector('meta[name=theme-color]').content = t === 'dark' ? '#071629' : '#00254D';
   CC.setTheme(); render();
 }

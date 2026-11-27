@@ -8,6 +8,12 @@ resources incur costs; agree on the subscription, region and budget first.
 > also exposes the REST API. Do not use real patient data or other confidential
 > information. This runbook is not a production security assessment.
 
+> **Destructive demo reset:** Each backend start recreates its managed tables in
+> PostgreSQL, deleting dashboard data, mobile status reports, messages and
+> answers. This also happens on revision restarts and when additional replicas
+> start. Use one replica and a dedicated disposable demo database only; do not
+> deploy this configuration against a shared or production database.
+
 ## Agent execution contract
 
 This runbook can be followed by a person or by an agent explicitly asked to
@@ -403,11 +409,11 @@ not evidence of a deployed application.
    ```
 
    The POST should return HTTP `201`; the subsequent GET should contain the
-   submitted record. If persistence across restarts must be proven, obtain
-   approval to restart a revision and repeat the GET afterward.
+   submitted record. The record is intentionally deleted on the next backend
+   start; do not expect persistence across restarts.
 
-The existing `import.sql` is intended for dev/test, so an initially empty Azure
-list is not necessarily a failure.
+Both `import.sql` and `dashboard-seed.sql` are loaded in every profile, including
+the Azure PostgreSQL profile.
 
 **Done when:** the workflow and ready revision are verified, website and API
 respond, and the approved synthetic write/read check passes. Report skipped

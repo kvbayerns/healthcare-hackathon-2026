@@ -5,7 +5,7 @@ Inputs (downloaded once, not committed):
   --osm     Overpass JSON of Bavarian doctor practices (amenity=doctors / healthcare=doctor|psychotherapist)
   --kreise  GeoJSON of German districts (github.com/isellsoap/deutschlandGeoJSON, 4_kreise/3_mittel, Unlicense)
 Output:
-  --out     JS file defining BAVARIA = {regions, cells, offices, cities, proj, ...} for app.js / crisis.js
+  --out     SQL seed for the Quarkus dashboard database
 
 Locations and specialties are real (© OpenStreetMap contributors, ODbL). Practice and doctor NAMES are
 deliberately not copied: they are personal data, and the dashboard attaches simulated crisis statuses to them.
@@ -13,7 +13,7 @@ Availability statuses are a synthetic flood scenario.
 
 Usage:
   python3 scripts/build_bavaria_data.py --osm doctors.json --kreise kreise.json \
-    --out services/status-backend/src/main/resources/META-INF/resources/data/bavaria.js
+    --out services/status-backend/src/main/resources/dashboard-seed.sql
 Overpass query used:
   [out:json][timeout:180];area["ISO3166-2"="DE-BY"][admin_level=4]->.by;
   (nwr["amenity"="doctors"](area.by);nwr["healthcare"="doctor"](area.by);nwr["healthcare"="psychotherapist"](area.by););
@@ -113,6 +113,68 @@ def specialty_of(tags):
     return len(SPECIALTIES) - 1
 
 
+def write_seed(data, out):
+    """Export the dashboard's fictional register and map data as portable SQL."""
+    def sql(value):
+        if value is None:
+            return 'NULL'
+        if isinstance(value, str):
+            return "'" + value.replace("'", "''") + "'"
+        return str(value)
+
+    offices = []
+    doctors = []
+    serial = 0
+    for cell in data['cells']:
+        for j in range(cell['total']):
+            serial += 1
+            lon, lat, specialty, city = data['offices'][serial - 1]
+            status = 'available' if j < cell['available'] else 'unavailable' if j < cell['available'] + cell['unavailable'] else 'unknown'
+            age = 8 + j % 13 if status == 'unknown' else j % 8
+            last = (None if j % 3 == 0 else ('available' if j % 2 else 'unavailable')) if status == 'unknown' else status
+            offices.append((serial, cell['id'], f"Praxis {data['cityNames'][city]} · {serial:04d}", last, age, lon, lat, specialty, city, last, age))
+            doctors.append((serial, 'Demo', f'Doctor {serial:05d}', '', specialty, serial, f'DEMO-{serial}'))
+    # Match the original JS Math.round, including the half-up case.
+    extra = math.floor(serial * .38 + .5)
+    for i in range(serial + 1, serial + extra + 1):
+        office = 1 + ((i - serial - 1) * 17) % serial
+        doctors.append((i, 'Demo', f'Doctor {i:05d}', '', doctors[office - 1][4], office, f'DEMO-{i}'))
+    metadata = {k: v for k, v in data.items() if k != 'offices'}
+    survey_ids = [d[0] for d in doctors if data['cells'][offices[d[5] - 1][1]]['flood']][:1000]
+    answered = math.floor(serial * .818 + .5)
+    state = {
+        'lang': 'en', 'threshold': 8, 'hours': 0, 'scope': 'all', 'page': 'overview', 'mode': 'map',
+        'zoom': 1, 'selected': None, 'addedDoctors': [], 'addedOffices': [], 'overrides': {},
+        'reports': [{'name': n, 'group': g, 'status': s, 'time': t} for n, g, s, t in [
+            ('Praxis München-Schwabing', 0, 'available', '08:34'), ('Praxis Passau', 1, 'unavailable', '08:32'),
+            ('Praxis Landshut', 1, 'available', '08:28'), ('Praxis Garmisch-Partenkirchen', 0, 'unknown', '08:25'),
+            ('Praxis Deggendorf', 1, 'unavailable', '08:24')]],
+        'requests': [{'id': 1, 'title': 'Regional availability check', 'titleDE': 'Regionale Statusabfrage',
+                      'scope': 'all', 'specialty': 'all', 'targets': list(range(1, serial + 1)),
+                      'responses': {str(i + 1): 'unavailable' if i % 10 == 0 else 'available' for i in range(answered)}, 'time': '07:10'}],
+        'messages': [], 'linkedDoctors': [],
+        'surveys': [{'id': 1, 'title': 'Flood impact survey', 'titleDE': 'Hochwasserbefragung',
+                     'question': 'Are you affected by the flood?', 'questionDE': 'Sind Sie vom Hochwasser betroffen?',
+                     'scope': 'all', 'scopeLabel': 'Danube / Inn flood districts', 'scopeLabelDE': 'Hochwasser-Landkreise Donau / Inn',
+                     'specialty': 'all', 'targets': survey_ids,
+                     'responses': {str(id): 'yes' if i < 180 else 'no' if i < 600 else 'unaware' for i, id in enumerate(survey_ids[:680])},
+                     'time': '08:15', 'seed': True}],
+        'history': [69, 70, 69, 71, 70, 71, 70, 71], 'newReports': 4, 'proposal': 'none',
+        'search': '', 'listPage': 0, 'registerMode': 'doctors', 'topic': 'all', 'updated': '08:38'
+    }
+    with open(out, 'w', encoding='utf-8') as fh:
+        fh.write('-- Generated from open map data; names, doctors and availability are fictional.\n')
+        fh.write('INSERT INTO dashboard_metadata (id, data) VALUES (1, ' + sql(json.dumps(metadata, ensure_ascii=False, separators=(',', ':'))) + ');\n')
+        fh.write('INSERT INTO dashboard_state (id, data, initial_data) VALUES (1, ' + sql(json.dumps(state, ensure_ascii=False, separators=(',', ':'))) + ', ' + sql(json.dumps(state, ensure_ascii=False, separators=(',', ':'))) + ');\n')
+        for table, columns, rows in [
+            ('dashboard_office', 'id, cell, name, last_status, age, longitude, latitude, specialty, city_index, initial_last, initial_age', offices),
+            ('dashboard_doctor', 'id, first_name, last_name, email, specialty, office_id, register_id', doctors),
+        ]:
+            for start in range(0, len(rows), 200):
+                values = ','.join('(' + ','.join(sql(v) for v in row) + ')' for row in rows[start:start + 200])
+                fh.write(f'INSERT INTO {table} ({columns}) VALUES {values};\n')
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--osm', required=True); ap.add_argument('--kreise', required=True); ap.add_argument('--out', required=True)
@@ -203,9 +265,7 @@ def main():
     assert sum(c['total'] for c in cells) == len(practices) > 1000
     assert all(c['available'] + c['unavailable'] + c['unknown'] == c['total'] for c in cells)
     assert len({c['group'] for c in cells}) == 7 and len(cells) == 96
-    with open(a.out, 'w', encoding='utf-8') as fh:
-        fh.write('// Generated by scripts/build_bavaria_data.py. Do not edit by hand.\n')
-        fh.write('const BAVARIA = ' + json.dumps(data, ensure_ascii=False, separators=(',', ':')) + ';\n')
+    write_seed(data, a.out)
     print(f"{len(practices)} practices in {len(cells)} districts; skipped {skipped}; "
           f"flood districts: {[c['name'] for c in cells if c['flood']]}")
 
