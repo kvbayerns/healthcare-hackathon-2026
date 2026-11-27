@@ -11,7 +11,8 @@ void main() {
     final inbox = MockMessageInbox(latency: Duration.zero, clock: () => now);
 
     final first = await inbox.fetch(user);
-    expect(first.map((m) => m.id), ['demo-info']);
+    expect(first.map((m) => m.id), isNot(contains('demo-survey')));
+    expect(first.map((m) => m.id), contains('demo-info'));
 
     now = now.add(const Duration(seconds: 15));
     final second = await inbox.fetch(user);

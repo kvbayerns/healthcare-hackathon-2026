@@ -27,6 +27,30 @@ class MockMessageInbox implements MessageInbox {
 
     final all = [
       KvbMessage(
+        id: 'demo-notdienst',
+        kind: MessageKind.info,
+        title: 'Notdienst-Regelung ab heute 18 Uhr',
+        body: 'Der ärztliche Bereitschaftsdienst im Raum Passau wird '
+            'verstärkt. Patienten können an die 116117 verwiesen werden.',
+        sentAt: start.subtract(const Duration(hours: 3)),
+      ),
+      KvbMessage(
+        id: 'demo-strom',
+        kind: MessageKind.info,
+        title: 'Stromausfall Landkreis Passau',
+        body: 'Der Netzbetreiber rechnet mit Ausfällen bis morgen früh. '
+            'Bitte Notstrom und Kühlketten prüfen.',
+        sentAt: start.subtract(const Duration(hours: 1)),
+      ),
+      KvbMessage(
+        id: 'demo-material',
+        kind: MessageKind.survey,
+        title: 'Fehlt Ihnen Material?',
+        body: 'Die KVB koordiniert Lieferungen. Bitte kurz angeben.',
+        sentAt: start.subtract(const Duration(minutes: 30)),
+        options: const ['Nein', 'Ja, Verbandsmaterial', 'Ja, Medikamente'],
+      ),
+      KvbMessage(
         id: 'demo-info',
         kind: MessageKind.info,
         title: 'Hochwasserlage an der Donau',

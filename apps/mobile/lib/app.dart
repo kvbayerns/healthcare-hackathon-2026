@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 
 import 'core/auth/auth_controller.dart';
 import 'core/auth/auth_scope.dart';
+import 'core/disruptions/disruption.dart';
+import 'core/disruptions/mock_disruption_service.dart';
 import 'core/messages/message_inbox.dart';
-import 'core/status/status_sender.dart';
 import 'features/auth/login_screen.dart';
 import 'features/home/home_screen.dart';
 
@@ -12,14 +13,14 @@ class KvbStatusApp extends StatelessWidget {
   const KvbStatusApp({
     super.key,
     required this.authController,
-    this.statusSender,
+    this.disruptionService,
     this.messageInbox,
   });
 
   final AuthController authController;
 
-  /// `null` = Demo ohne Backend.
-  final StatusSender? statusSender;
+  /// `null` = Demo: Störungen bleiben in der App.
+  final DisruptionService? disruptionService;
 
   /// `null` = kein Nachrichtenempfang (z. B. in Widget-Tests).
   final MessageInbox? messageInbox;
@@ -49,7 +50,7 @@ class KvbStatusApp extends StatelessWidget {
         ),
         home: _AuthGate(
           controller: authController,
-          statusSender: statusSender,
+          disruptionService: disruptionService ?? MockDisruptionService(),
           messageInbox: messageInbox,
         ),
       ),
@@ -60,12 +61,12 @@ class KvbStatusApp extends StatelessWidget {
 class _AuthGate extends StatefulWidget {
   const _AuthGate({
     required this.controller,
-    this.statusSender,
+    required this.disruptionService,
     this.messageInbox,
   });
 
   final AuthController controller;
-  final StatusSender? statusSender;
+  final DisruptionService disruptionService;
   final MessageInbox? messageInbox;
 
   @override
@@ -89,7 +90,7 @@ class _AuthGateState extends State<_AuthGate> {
       AuthStatus.unauthenticated => const LoginScreen(),
       AuthStatus.authenticated => HomeScreen(
           user: auth.user!,
-          statusSender: widget.statusSender,
+          disruptionService: widget.disruptionService,
           messageInbox: widget.messageInbox,
         ),
     };

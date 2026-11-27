@@ -3,21 +3,34 @@ import 'package:flutter/material.dart';
 import '../../core/messages/message_inbox.dart';
 import '../../core/messages/messages_controller.dart';
 
-/// Nachrichten der KVB, neueste zuerst. Abfragen mit einem Tipp beantworten.
+/// Liste von KVB-Nachrichten einer Art (Umfragen oder Meldungen).
+///
+/// Umfragen: offene zuerst, direkt mit einem Tipp beantwortbar.
 class MessagesScreen extends StatelessWidget {
-  const MessagesScreen({super.key, required this.controller});
+  const MessagesScreen({
+    super.key,
+    required this.controller,
+    required this.kind,
+  });
 
   final MessagesController controller;
+  final MessageKind kind;
+
+  String get _title =>
+      kind == MessageKind.survey ? 'Umfragen der KVB' : 'Meldungen der KVB';
+
+  String get _empty =>
+      kind == MessageKind.survey ? 'Keine Umfragen.' : 'Keine Meldungen.';
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Nachrichten der KVB')),
+      appBar: AppBar(title: Text(_title)),
       body: SafeArea(
         child: ListenableBuilder(
           listenable: controller,
           builder: (context, _) {
-            final messages = controller.messages;
+            final messages = controller.messagesOf(kind);
             final error = controller.errorMessage;
 
             return RefreshIndicator(
@@ -26,7 +39,7 @@ class MessagesScreen extends StatelessWidget {
                 padding: const EdgeInsets.all(16),
                 children: [
                   if (error != null) ...[
-                    _ErrorBanner(message: error),
+                    MessagesErrorBanner(message: error),
                     const SizedBox(height: 12),
                   ],
                   if (messages.isEmpty)
@@ -34,14 +47,12 @@ class MessagesScreen extends StatelessWidget {
                       padding: const EdgeInsets.only(top: 80),
                       child: Center(
                         child: Text(
-                          controller.isLoading
-                              ? 'Nachrichten werden geladen …'
-                              : 'Keine Nachrichten der KVB.',
+                          controller.isLoading ? 'Wird geladen …' : _empty,
                         ),
                       ),
                     ),
                   for (final message in messages) ...[
-                    _MessageCard(message: message, controller: controller),
+                    MessageCard(message: message, controller: controller),
                     const SizedBox(height: 12),
                   ],
                 ],
@@ -54,8 +65,9 @@ class MessagesScreen extends StatelessWidget {
   }
 }
 
-class _MessageCard extends StatelessWidget {
-  const _MessageCard({required this.message, required this.controller});
+/// Karte für eine KVB-Nachricht; Abfragen direkt beantwortbar.
+class MessageCard extends StatelessWidget {
+  const MessageCard({super.key, required this.message, required this.controller});
 
   final KvbMessage message;
   final MessagesController controller;
@@ -150,8 +162,8 @@ class _MessageCard extends StatelessWidget {
   }
 }
 
-class _ErrorBanner extends StatelessWidget {
-  const _ErrorBanner({required this.message});
+class MessagesErrorBanner extends StatelessWidget {
+  const MessagesErrorBanner({super.key, required this.message});
 
   final String message;
 
