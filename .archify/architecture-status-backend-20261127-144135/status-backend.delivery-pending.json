@@ -1,8 +1,0 @@
-{
-  "schemaVersion": 1,
-  "command": "deliver",
-  "status": "pending",
-  "receiptId": "d91f28c2-ff68-4a54-8cc6-a7e21050b586",
-  "input": "/Users/iffi/Develop/HealthcareHackathon_2026/challenge-02-kv-bayern/.archify/architecture-status-backend-20261127-144135/candidate.json",
-  "output": "/Users/iffi/Develop/HealthcareHackathon_2026/challenge-02-kv-bayern/.archify/architecture-status-backend-20261127-144135/status-backend.html"
-}
