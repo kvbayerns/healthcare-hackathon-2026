@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CrisisConnect — Technical outlook (management)</title>
+<style>
+:root{
+  --bg:#01080f; --panel:#021222; --panel2:#06203a; --line:rgba(100,195,204,.22);
+  --text:#C5EBEF; --muted:#8fa9bd; --accent:#64C3CC; --purple:#a778ff;
+  --green:#5dd39e; --amber:#f5b942; --red:#ff7a7a;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
+  font-family:"Segoe UI",Roboto,system-ui,-apple-system,Arial,sans-serif;-webkit-font-smoothing:antialiased;overflow:hidden}
+#stage{position:absolute;left:50%;top:50%;width:1920px;height:1080px;transform-origin:center center;
+  background:radial-gradient(1200px 700px at 85% -10%,#0a3350 0%,var(--panel) 55%,#01101d 100%);
+  box-shadow:0 0 0 1px var(--line);overflow:hidden}
+.slide{position:absolute;inset:0;padding:84px 110px 90px;display:none;flex-direction:column}
+.slide.active{display:flex}
+.kicker{font-size:22px;font-weight:700;letter-spacing:4px;text-transform:uppercase;color:var(--accent);margin:0 0 18px}
+h1{font-size:68px;line-height:1.08;margin:0 0 20px;font-weight:800;letter-spacing:-.5px}
+h2{font-size:52px;line-height:1.1;margin:0 0 14px;font-weight:800;letter-spacing:-.3px}
+.lead{font-size:28px;line-height:1.4;color:var(--muted);margin:0 0 34px;max-width:1500px}
+.foot{position:absolute;left:110px;right:110px;bottom:34px;display:flex;justify-content:space-between;
+  font-size:17px;color:#5f7b90;letter-spacing:1px}
+.card{background:rgba(6,32,58,.72);border:1px solid var(--line);border-radius:18px;padding:32px 36px}
+.card h3{margin:0 0 16px;font-size:30px;letter-spacing:.5px}
+.card ul{margin:0;padding:0;list-style:none}
+.card li{font-size:26px;line-height:1.4;padding:11px 0 11px 36px;position:relative;color:#d6f1f4}
+.card li::before{content:"";position:absolute;left:4px;top:23px;width:14px;height:14px;border-radius:50%;background:var(--accent)}
+.ok h3{color:var(--green)} .ok li::before{background:var(--green)}
+.warn h3{color:var(--amber)} .warn li::before{background:var(--amber)}
+.pill{display:inline-block;padding:6px 16px;border-radius:999px;font-size:20px;font-weight:700;letter-spacing:.5px;white-space:nowrap}
+.p-green{background:rgba(93,211,158,.16);color:var(--green);border:1px solid rgba(93,211,158,.45)}
+.p-blue{background:rgba(100,195,204,.14);color:var(--accent);border:1px solid rgba(100,195,204,.45)}
+.p-amber{background:rgba(245,185,66,.14);color:var(--amber);border:1px solid rgba(245,185,66,.45)}
+.p-red{background:rgba(255,122,122,.13);color:var(--red);border:1px solid rgba(255,122,122,.4)}
+code{font-family:ui-monospace,Menlo,Consolas,monospace;color:var(--accent);font-size:.92em}
+
+/* title */
+.title{justify-content:center}
+.title h1{font-size:88px;max-width:1500px}
+.title .lead{font-size:34px}
+.badge-row{display:flex;gap:16px;margin-top:30px}
+
+/* flow */
+.flow{display:flex;align-items:stretch;gap:0;margin:10px 0 40px}
+.node{flex:1;background:rgba(6,32,58,.85);border:1.5px solid var(--line);border-radius:16px;padding:30px 22px;text-align:center}
+.node b{display:block;font-size:29px;margin-bottom:6px}
+.node span{font-size:21px;color:var(--muted);line-height:1.3;display:block}
+.node.hl{border-color:var(--accent);box-shadow:0 0 0 3px rgba(100,195,204,.12) inset}
+.arrow{width:56px;display:flex;align-items:center;justify-content:center;color:var(--accent);font-size:34px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:28px}
+
+/* tables */
+table{border-collapse:separate;border-spacing:0;width:100%}
+th,td{text-align:left;vertical-align:top;padding:26px 22px;font-size:25px;line-height:1.4;border-bottom:1px solid var(--line)}
+th{font-size:19px;letter-spacing:2px;text-transform:uppercase;color:var(--accent);border-bottom:2px solid var(--accent)}
+td:first-child{font-weight:700;color:#fff;white-space:nowrap}
+td small{display:block;color:var(--muted);font-size:20px;font-weight:400;margin-top:4px;white-space:normal}
+tr.rec td{background:rgba(100,195,204,.08)}
+tr.rec td:first-child{box-shadow:inset 5px 0 0 var(--accent)}
+.road th.c-demo{color:var(--amber)} .road th.c-pilot{color:var(--accent)} .road th.c-prod{color:var(--green)}
+.road td{font-size:24px;padding:24px 20px}
+.road td:first-child{width:210px;color:var(--accent);font-size:20px;letter-spacing:1.5px;text-transform:uppercase}
+
+/* diagram */
+svg text{font-family:"Segoe UI",Roboto,system-ui,Arial,sans-serif;fill:#d6f1f4}
+.dbox{fill:rgba(6,32,58,.9);stroke:rgba(100,195,204,.5);stroke-width:2}
+.dbox.dash{stroke-dasharray:9 7;fill:rgba(6,32,58,.45)}
+.dgrp{fill:rgba(100,195,204,.05);stroke:rgba(100,195,204,.4);stroke-width:2;stroke-dasharray:3 0}
+.dline{stroke:var(--accent);stroke-width:3;fill:none}
+.dline.dash{stroke-dasharray:9 7;stroke:var(--purple)}
+.t1{font-size:25px;font-weight:700} .t2{font-size:19px;fill:#8fa9bd}
+.tg{font-size:18px;font-weight:700;letter-spacing:2px;fill:#64C3CC}
+
+.steps{counter-reset:s;display:grid;gap:20px}
+.step{display:flex;gap:24px;align-items:center;background:rgba(6,32,58,.72);border:1px solid var(--line);border-radius:16px;padding:30px 30px}
+.step::before{counter-increment:s;content:counter(s);flex:none;width:56px;height:56px;border-radius:50%;background:var(--accent);color:#012;font-weight:800;font-size:28px;display:flex;align-items:center;justify-content:center}
+.step b{font-size:30px;display:block;margin-bottom:4px} .step span{font-size:23px;color:var(--muted);line-height:1.35}
+
+/* chrome */
+#hud{position:fixed;right:18px;bottom:14px;display:flex;gap:8px;align-items:center;z-index:9;opacity:.0;transition:opacity .2s}
+body:hover #hud{opacity:.85}
+#hud button{background:rgba(2,18,34,.8);border:1px solid var(--line);color:var(--text);border-radius:8px;height:34px;min-width:34px;cursor:pointer;font:600 14px inherit}
+#hud span{font-size:14px;color:var(--muted);min-width:54px;text-align:center}
+#bar{position:fixed;left:0;top:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--purple));z-index:9;transition:width .25s}
+.notes{display:none}
+#notes{position:fixed;left:0;right:0;bottom:0;background:rgba(1,8,15,.96);border-top:1px solid var(--line);padding:16px 28px;font-size:18px;line-height:1.45;color:#cfe6ea;display:none;z-index:10;max-height:32vh;overflow:auto}
+body.shownotes #notes{display:block}
+
+@media print{
+  @page{size:1920px 1080px;margin:0}
+  html,body{overflow:visible;height:auto;background:#021222}
+  #stage{position:static;transform:none!important;width:1920px;height:auto;box-shadow:none}
+  .slide{display:flex!important;position:relative;height:1080px;page-break-after:always;break-after:page}
+  #hud,#bar,#notes{display:none!important}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+
+.cards3{display:grid;grid-template-columns:repeat(3,1fr);gap:30px;margin-top:20px;flex:1;margin-bottom:70px}
+.big{background:rgba(6,32,58,.72);border:1px solid var(--line);border-radius:22px;padding:50px 44px;display:flex;flex-direction:column;gap:22px}
+.big .ic{width:84px;height:84px;border-radius:22px;display:flex;align-items:center;justify-content:center;background:rgba(100,195,204,.12);border:1px solid rgba(100,195,204,.4)}
+.big .ic svg{width:46px;height:46px;stroke:var(--accent);fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.big h3{margin:0;font-size:42px;line-height:1.15}
+.big p{margin:0;font-size:30px;line-height:1.45;color:#b9d3dc}
+.split{display:grid;grid-template-columns:1.2fr 1fr;gap:60px;align-items:center;flex:1;margin-bottom:80px}
+.pts{display:grid;gap:36px}
+.pt b{display:block;font-size:38px;margin-bottom:8px}
+.pt span{font-size:29px;line-height:1.4;color:#b9d3dc}
+.pt.fixed b{color:var(--amber)}
+.stepsrow{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-top:34px}
+.sc{display:flex;gap:20px;align-items:flex-start;background:rgba(6,32,58,.72);border:1px solid var(--line);border-radius:16px;padding:22px 26px}
+.sc i{flex:none;width:52px;height:52px;border-radius:50%;background:var(--accent);color:#012;font:800 28px/52px "Segoe UI",sans-serif;text-align:center;font-style:normal}
+.sc b{display:block;font-size:29px;margin-bottom:4px}
+.sc span{font-size:22px;line-height:1.35;color:#b9d3dc}
+.target{margin-top:32px;display:flex;gap:16px;flex-wrap:wrap;align-items:center;font-size:23px;color:var(--muted)}
+.mapgrid{display:grid;grid-template-columns:1.8fr 1fr;gap:36px;align-items:center;flex:1;margin-bottom:60px}
+.mapcard{background:rgba(6,32,58,.5);border:1px solid var(--line);border-radius:22px;padding:18px 24px}
+.side{display:grid;gap:22px}
+.side .sc{padding:24px 26px}
+.side .sc b{font-size:31px}
+.side .sc span{font-size:24px}
+</style>
+</head>
+<body>
+<div id="bar"></div>
+<div id="stage">
+
+<!-- 1 · Promise -->
+<section class="slide" data-title="Promise">
+  <p class="kicker">CrisisConnect · Technical outlook</p>
+  <h1 style="font-size:80px;max-width:1600px">Cheap every day.<br>Ready when it matters.</h1>
+  <p class="lead" style="margin-bottom:10px">A crisis service is idle most of the time and critical on the worst day. The cloud fits exactly that pattern.</p>
+  <div class="cards3">
+    <div class="big">
+      <div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M14.5 8.5c-.6-.8-1.5-1.2-2.5-1.2-1.5 0-2.6.8-2.6 2s1 1.7 2.6 2.1 2.6.9 2.6 2.1-1.1 2-2.6 2c-1.1 0-2-.4-2.7-1.2M12 5.8v1.5M12 16.7v1.5"/></svg></div>
+      <h3>Minimum cost in daily operation</h3>
+      <p>Capacity shrinks to a minimum when nothing happens. We pay for use, not for the peak.</p>
+    </div>
+    <div class="big">
+      <div class="ic"><svg viewBox="0 0 24 24"><path d="M4 7h12l-3-3M20 17H8l3 3"/><path d="M4 7v0M20 17v0"/></svg></div>
+      <h3>Fast switch to a second region</h3>
+      <p>If a whole cloud region fails, the service continues from another EU region within minutes.</p>
+    </div>
+    <div class="big">
+      <div class="ic"><svg viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.4"/><path d="M10.5 18.5h3"/></svg></div>
+      <h3>Uses the phones practices already have</h3>
+      <p>No new hardware to buy or roll out. Same app and address, even when we switch regions.</p>
+    </div>
+  </div>
+  <div class="foot"><span>Challenge #2 · Kassenärztliche Vereinigung Bayern</span><span>1 / 3</span></div>
+  <aside class="notes">One sentence per card. Crisis services are idle most of the year, so we want a cost curve that follows usage, and a resilience story that does not depend on one data centre region. The approach is provider-neutral: the service is a standard container with a standard PostgreSQL database, so every major cloud provider offers equivalent building blocks. Our demo deployment runs on Azure Container Apps.</aside>
+</section>
+
+<!-- 2 · Cost -->
+<section class="slide" data-title="Cost">
+  <p class="kicker">Everyday operation</p>
+  <h2>We pay for what is used, nothing more</h2>
+  <div class="split">
+    <svg viewBox="0 0 1000 560" width="100%" role="img" aria-label="Capacity follows demand, compared to fixed servers sized for peak">
+      <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#64C3CC" stop-opacity=".55"/><stop offset="1" stop-color="#64C3CC" stop-opacity=".12"/></linearGradient></defs>
+      <line x1="60" y1="470" x2="960" y2="470" stroke="#3b566b" stroke-width="2"/>
+      <line x1="60" y1="20" x2="60" y2="470" stroke="#3b566b" stroke-width="2"/>
+      <path d="M60 440 H330 C390 440 400 110 470 100 H560 C650 100 660 440 760 440 H960 V470 H60 Z" fill="url(#g)"/>
+      <path d="M60 440 H330 C390 440 400 110 470 100 H560 C650 100 660 440 760 440 H960" fill="none" stroke="#64C3CC" stroke-width="5" stroke-linejoin="round"/>
+      <line x1="60" y1="100" x2="960" y2="100" stroke="#f5b942" stroke-width="3" stroke-dasharray="12 9"/>
+      <text x="70" y="82" font-size="25" font-weight="700" fill="#f5b942">Fixed servers sized for the worst case: paid 24/7</text>
+      <text x="555" y="320" font-size="24" font-weight="700" fill="#C5EBEF" text-anchor="middle">Cloud capacity</text>
+      <text x="555" y="352" font-size="24" fill="#C5EBEF" text-anchor="middle">follows demand</text>
+      <text x="195" y="420" font-size="23" fill="#8fa9bd" text-anchor="middle">Normal weeks: minimum</text>
+      <text x="515" y="505" font-size="23" fill="#8fa9bd" text-anchor="middle">Crisis</text>
+      <text x="860" y="420" font-size="23" fill="#8fa9bd" text-anchor="middle">Back to normal</text>
+      <text x="960" y="505" font-size="23" fill="#8fa9bd" text-anchor="end">Time →</text>
+    </svg>
+    <div class="pts">
+      <div class="pt"><b>Idle: shrinks to a minimum</b><span>When nothing happens, only a minimal setup is running.</span></div>
+      <div class="pt"><b>Crisis: grows automatically</b><span>Capacity rises with the number of practices answering, then shrinks again.</span></div>
+      <div class="pt"><b>No upfront investment</b><span>No servers to buy or maintain, and practices use the smartphones they already own.</span></div>
+      <div class="pt fixed"><b>One small fixed cost</b><span>The database that keeps the data safe always runs.</span></div>
+    </div>
+  </div>
+  <div class="foot"><span>CrisisConnect · Technical outlook</span><span>2 / 3</span></div>
+  <aside class="notes">The amber line is the classic approach: buy for the peak, pay all year. The blue area is what we pay in the cloud. The only constant cost is the database. We deliberately show no euro figures here; we can add an estimate once KV Bayern defines the expected number of practices and message volume.</aside>
+</section>
+
+<!-- 3 · Region failover -->
+<section class="slide" data-title="Failover">
+  <p class="kicker">Crisis: a whole region fails</p>
+  <h2>Switch to a second region in minutes</h2>
+  <div class="mapgrid">
+    <div class="mapcard">
+    <svg viewBox="0 0 1100 660" width="100%" role="img" aria-label="Stylised map of Germany: arrow from the failed Region A to the standby Region B in another EU country">
+      <defs>
+        <pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.6" fill="#64C3CC" fill-opacity=".30"/></pattern>
+        <clipPath id="de"><polygon points="412.8,42.0 458.1,46.0 480.7,54.0 483.2,78.0 518.5,90.0 538.6,82.0 528.6,114.0 558.8,114.0 589.0,102.0 629.3,82.0 654.4,62.0 679.6,114.0 697.2,122.0 694.7,170.0 714.8,226.0 719.9,266.0 722.4,314.0 732.5,354.0 714.8,366.0 699.7,362.0 659.5,378.0 629.3,402.0 594.0,414.0 599.0,438.0 609.1,470.0 644.4,498.0 677.1,534.0 656.9,550.0 634.3,602.0 636.8,634.0 604.1,622.0 563.8,626.0 528.6,634.0 505.9,630.0 465.6,630.0 443.0,622.0 417.8,618.0 362.4,626.0 359.9,594.0 370.0,546.0 392.6,515.6 332.2,506.0 302.0,478.0 307.0,450.0 289.4,426.0 281.9,386.0 286.9,354.0 281.9,322.0 281.9,286.0 322.1,282.0 327.2,258.0 337.2,226.0 334.7,186.0 342.3,170.0 332.2,150.0 382.6,146.0 407.7,150.0 417.8,122.0 412.8,90.0"/></clipPath>
+        <radialGradient id="glow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#64C3CC" stop-opacity=".22"/><stop offset="1" stop-color="#64C3CC" stop-opacity="0"/></radialGradient>
+        <marker id="mp" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#a778ff"/></marker>
+      </defs>
+      <ellipse cx="493" cy="340" rx="330" ry="320" fill="url(#glow)"/>
+      <polygon points="412.8,42.0 458.1,46.0 480.7,54.0 483.2,78.0 518.5,90.0 538.6,82.0 528.6,114.0 558.8,114.0 589.0,102.0 629.3,82.0 654.4,62.0 679.6,114.0 697.2,122.0 694.7,170.0 714.8,226.0 719.9,266.0 722.4,314.0 732.5,354.0 714.8,366.0 699.7,362.0 659.5,378.0 629.3,402.0 594.0,414.0 599.0,438.0 609.1,470.0 644.4,498.0 677.1,534.0 656.9,550.0 634.3,602.0 636.8,634.0 604.1,622.0 563.8,626.0 528.6,634.0 505.9,630.0 465.6,630.0 443.0,622.0 417.8,618.0 362.4,626.0 359.9,594.0 370.0,546.0 392.6,515.6 332.2,506.0 302.0,478.0 307.0,450.0 289.4,426.0 281.9,386.0 286.9,354.0 281.9,322.0 281.9,286.0 322.1,282.0 327.2,258.0 337.2,226.0 334.7,186.0 342.3,170.0 332.2,150.0 382.6,146.0 407.7,150.0 417.8,122.0 412.8,90.0" fill="rgba(100,195,204,.14)" stroke="#64C3CC" stroke-width="3.5" stroke-linejoin="round"/>
+      <rect x="0" y="0" width="1100" height="660" fill="url(#dots)" clip-path="url(#de)"/>
+      <text x="493" y="314" font-size="26" font-weight="700" letter-spacing="6" fill="#64C3CC" fill-opacity=".55" text-anchor="middle">GERMANY</text>
+
+      <!-- Region B -->
+      <circle cx="125.8" cy="538.0" r="46" fill="rgba(167,120,255,.10)" stroke="#a778ff" stroke-width="3" stroke-dasharray="9 7"/>
+      <text x="125.8" y="549.0" font-size="32" font-weight="800" fill="#a778ff" text-anchor="middle">B</text>
+      <text x="125.8" y="620.0" font-size="22" fill="#c9b3ff" text-anchor="middle">another EU country</text>
+
+      <!-- switch arrow -->
+      <path d="M371.1 425.1 Q269.6 430.9 168.1 504.4" fill="none" stroke="#a778ff" stroke-width="5" stroke-dasharray="14 9" marker-end="url(#mp)"/>
+
+      <!-- Region A with outage ring -->
+      <circle cx="417.8" cy="426.0" r="44" fill="none" stroke="#ff7a7a" stroke-width="3.5">
+        <animate attributeName="r" values="30;50;30" dur="2.2s" repeatCount="indefinite"/>
+        <animate attributeName="stroke-opacity" values="1;.25;1" dur="2.2s" repeatCount="indefinite"/>
+      </circle>
+      <circle cx="417.8" cy="426.0" r="24" fill="#021222" stroke="#ff7a7a" stroke-width="3"/>
+      <text x="417.8" y="436.0" font-size="28" font-weight="800" fill="#ff9a9a" text-anchor="middle">A</text>
+
+      <!-- legend -->
+      <g transform="translate(770,150)">
+        <text x="0" y="0" font-size="20" font-weight="700" letter-spacing="3" fill="#64C3CC">LEGEND</text>
+        <circle cx="22" cy="58" r="20" fill="#021222" stroke="#ff7a7a" stroke-width="3"/><text x="22" y="67" font-size="22" font-weight="800" fill="#ff9a9a" text-anchor="middle">A</text>
+        <text x="62" y="52" font-size="25" font-weight="700" fill="#fff">Region A</text>
+        <text x="62" y="82" font-size="22" fill="#8fa9bd">running today; hit by a</text>
+        <text x="62" y="108" font-size="22" fill="#8fa9bd">disaster in this example</text>
+
+        <path d="M0 190 H44" stroke="#a778ff" stroke-width="5" stroke-dasharray="11 7" marker-end="url(#mp)"/>
+        <text x="62" y="184" font-size="25" font-weight="700" fill="#fff">Switch</text>
+        <text x="62" y="214" font-size="22" fill="#8fa9bd">traffic moves to B within</text>
+        <text x="62" y="240" font-size="22" fill="#8fa9bd">minutes</text>
+
+        <circle cx="22" cy="318" r="20" fill="rgba(167,120,255,.10)" stroke="#a778ff" stroke-width="3" stroke-dasharray="7 5"/><text x="22" y="327" font-size="22" font-weight="800" fill="#a778ff" text-anchor="middle">B</text>
+        <text x="62" y="312" font-size="25" font-weight="700" fill="#fff">Region B</text>
+        <text x="62" y="342" font-size="22" fill="#8fa9bd">prepared standby, keeps</text>
+        <text x="62" y="368" font-size="22" fill="#8fa9bd">a copy of the data</text>
+      </g>
+    </svg>
+    </div>
+    <div class="side">
+      <div class="sc"><i>1</i><div><b>Failure detected</b><span>The system notices on its own that a region is down.</span></div></div>
+      <div class="sc"><i>2</i><div><b>Traffic moves</b><span>Practices are redirected to the second region and notice nothing.</span></div></div>
+      <div class="sc"><i>3</i><div><b>Standby takes over</b><span>After a short confirmation by the operations team, Region B runs at full size.</span></div></div>
+      <div class="target" style="flex-direction:column;align-items:flex-start;margin-top:6px">
+        <span class="pill p-green">Standby stays cheap: only the data copy runs</span>
+        <span class="pill p-blue">Target: back in ~15 min · few minutes of data at risk</span>
+        <span>Targets are planning assumptions, to be agreed with KV Bayern.</span>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span>CrisisConnect · Technical outlook</span><span>3 / 3</span></div>
+  <aside class="notes">The map is stylised. Region A is the active region, here hit by a natural disaster; Region B is a prepared standby in another EU country, for example in the Netherlands or Spain, to be confirmed with KV Bayern's data protection officer. Warm standby means the data copy runs continuously while the service in Region B sleeps and wakes up on demand. Traffic is redirected automatically; promoting the data copy is a deliberate confirmation by the on-call team. The 15 minutes and the few minutes of data at risk are planning assumptions, not measured values; we confirm them in a failover drill during the pilot. Building blocks, available at every major provider: a global traffic manager with health checks, a cross-region database replica, and a serverless container platform (on Azure: Front Door, PostgreSQL replica, Container Apps). Practices keep their existing smartphones and the same app; they only talk to one permanent address.</aside>
+</section>
+
+</div>
+
+<div id="notes"></div>
+<div id="hud">
+  <button id="prev" title="Previous (←)">‹</button><span id="count"></span><button id="next" title="Next (→)">›</button>
+  <button id="nb" title="Speaker notes (N)">N</button><button id="fs" title="Fullscreen (F)">⛶</button>
+</div>
+
+<script>
+(function(){
+  var stage=document.getElementById('stage'),
+      slides=[].slice.call(document.querySelectorAll('.slide')),
+      bar=document.getElementById('bar'),
+      count=document.getElementById('count'),
+      notes=document.getElementById('notes'),
+      i=Math.max(0,Math.min(slides.length-1,(parseInt(location.hash.slice(1),10)||1)-1));
+  function fit(){
+    var s=Math.min(innerWidth/1920,innerHeight/1080);
+    stage.style.transform='translate(-50%,-50%) scale('+s+')';
+  }
+  function show(n){
+    i=Math.max(0,Math.min(slides.length-1,n));
+    slides.forEach(function(el,k){el.classList.toggle('active',k===i)});
+    bar.style.width=((i+1)/slides.length*100)+'%';
+    count.textContent=(i+1)+' / '+slides.length;
+    var a=slides[i].querySelector('.notes');
+    notes.textContent=a?a.textContent:'';
+    history.replaceState(null,'','#'+(i+1));
+  }
+  function fs(){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen()}
+  addEventListener('resize',fit);
+  addEventListener('keydown',function(e){
+    var k=e.key;
+    if(k==='ArrowRight'||k==='PageDown'||k===' '||k==='Enter'){e.preventDefault();show(i+1)}
+    else if(k==='ArrowLeft'||k==='PageUp'||k==='Backspace'){e.preventDefault();show(i-1)}
+    else if(k==='Home')show(0); else if(k==='End')show(slides.length-1);
+    else if(k==='f'||k==='F')fs();
+    else if(k==='n'||k==='N')document.body.classList.toggle('shownotes');
+  });
+  document.getElementById('prev').onclick=function(){show(i-1)};
+  document.getElementById('next').onclick=function(){show(i+1)};
+  document.getElementById('fs').onclick=fs;
+  document.getElementById('nb').onclick=function(){document.body.classList.toggle('shownotes')};
+  stage.addEventListener('click',function(e){show(e.clientX>innerWidth/2?i+1:i-1)});
+  fit();show(i);
+})();
+</script>
+</body>
+</html>
