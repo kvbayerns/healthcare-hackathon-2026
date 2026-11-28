@@ -23,6 +23,10 @@ In situations of natural, medical or political crises, we - the associations of 
   every practice within a chosen radius *"Can you work?"*. Answers come back live and
   turn into availability statistics per district, region and specialty.
 
+| KVB webapp | Doctors app |
+|---|---|
+| ![KVB webapp overview](screenshots/kvb-webapp/uebersicht.jpg) | ![Doctors app screenshot](screenshots/doctors-app/Screenshot_20261128-093846.png) |
+
 ## Run the dashboard on your laptop
 
 > **Demo database reset:** Every backend start recreates the managed tables and
