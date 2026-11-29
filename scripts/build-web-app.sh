@@ -1,15 +1,13 @@
 #!/usr/bin/env bash
-# Build the practice app for the web and put it into the backend, so it is served
-# next to the KVB dashboard:
-#   dashboard  http://<host>:8080/
-#   app        http://<host>:8080/app/      (open on a phone, no install)
-# The web app talks to the same backend it was loaded from.
+# Build the practice app as a standalone Flutter web artifact. It is not served
+# or copied into the Spring Boot backend.
+#
+#   dashboard  http://<host>:8080/operator/
+#   app        separate hosting under /app/
 #
 #   ./scripts/build-web-app.sh
-#   ./scripts/run-dashboard.sh --share     then open the printed address + /app/
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
-target="$root/services/planb_backend/src/main/resources/static/app"
 
 cd "$root/mobil/app"
 ./tool/generate_practice_api.sh --check
@@ -19,9 +17,6 @@ flutter build web --release \
   --dart-define=MESSAGES_FROM_BACKEND=true \
   --dart-define=REQUIRE_HTTPS="${REQUIRE_HTTPS:-false}"
 
-rm -rf "$target"
-mkdir -p "$target"
-cp -R build/web/. "$target/"
 echo
-echo "Web app copied to services/planb_backend/src/main/resources/static/app"
-echo "Start or restart ./scripts/run-dashboard.sh --share, then open <address>/app/"
+echo "Standalone Flutter web build is in mobil/app/build/web"
+echo "It is not included in or served by the Spring Boot backend."

@@ -70,7 +70,7 @@ For a production app, build with `--dart-define=REQUIRE_HTTPS=true` and HTTPS
 server addresses. Enter the `https://` scheme explicitly; saved HTTP addresses
 must be corrected or explicitly cleared. All redirects are rejected in this mode.
 Flutter embeds this value at build time; it is not a runtime environment variable
-on a phone. To build the web app with the same protection, run
+on a phone. To build the standalone web artifact with the same protection, run
 `REQUIRE_HTTPS=true ./scripts/build-web-app.sh` from the repository root.
 The server or its ingress must also be configured for HTTPS with a trusted
 certificate; this client flag does not enable TLS on the server. See the
@@ -79,21 +79,16 @@ certificate; this client flag does not enable TLS on the server. See the
 
 ## 2a. Practice app in a browser
 
-From the repository root, build the Flutter web app and start or restart the
-Spring Boot backend:
+From the repository root, build a standalone Flutter web artifact:
 
 ```bash
 ./scripts/build-web-app.sh
-./scripts/run-dashboard.sh --share
 ```
 
-The build script **replaces** `services/planb_backend/src/main/resources/static/app/`;
-preserve any files there that you need first. Open `http://localhost:8080/app/`
-on the backend machine or the printed network address followed by `/app/` on a
-phone, and use the practice credentials created in the root guide. The web app
-uses the same backend origin. The generated web build is ignored by Git; build
-it before packaging if the JAR or Docker image must serve it. Share local HTTP
-only on a trusted network; use HTTPS for production.
+The output is in `mobil/app/build/web`. The backend serves only the Angular
+operator frontend at `/operator/`; it does not serve the practice web app.
+Deploy the Flutter output separately and configure it to reach the backend API.
+For supported phone use, install the native Flutter app instead.
 
 ## 2b. Mock backend (no Java, data is saved, every request is logged)
 

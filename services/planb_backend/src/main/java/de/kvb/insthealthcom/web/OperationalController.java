@@ -22,8 +22,6 @@ public class OperationalController {
     @ResponseBody
     public ClassPathResource openapi() { return new ClassPathResource("contracts/server.json"); }
 
-    @GetMapping({"/q/swagger-ui", "/q/swagger-ui/"})
-    public String swagger() { return "redirect:/webjars/swagger-ui/5.36.0/index.html?url=/q/openapi"; }
 
     @GetMapping({"/q/health", "/q/health/ready"})
     @ResponseBody
@@ -37,8 +35,4 @@ public class OperationalController {
     @ResponseBody
     public Map<String, Object> live() { return Map.of("status", "UP", "checks", List.of(Map.of("name", "alive", "status", "UP"))); }
 
-    @GetMapping({"/app/", "/praxis/", "/praxis-v2/", "/v2/"})
-    public String directory(jakarta.servlet.http.HttpServletRequest request) {
-        return "forward:" + request.getRequestURI() + "index.html";
-    }
 }

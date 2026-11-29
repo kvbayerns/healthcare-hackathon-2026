@@ -4,7 +4,7 @@ This runbook sets up a **hackathon demo using synthetic data only**. Resource
 names are examples: reuse sponsor-provided resources when available. Azure
 resources incur costs; agree on the subscription, region and budget first.
 
-> **Security:** The legacy dashboard at `/` retains configured Basic credentials. The `/operator/` APIs also support OIDC bearer tokens when `OPERATOR_OIDC_ENABLED=true`; Spring validates the issuer, audience and operator client role, and the Angular client marks every API request as OIDC-only. Practice endpoints require device Bearer tokens. Keep ingress restricted and require HTTPS. The local Keycloak realm is demo-only. The historical Quarkus audit and this runbook are not security assessments of the current Spring service.
+> **Security:** `/operator/` supports OIDC bearer tokens when `OPERATOR_OIDC_ENABLED=true`; otherwise the existing Basic fallback remains available there. Spring validates the issuer, audience and operator client role, and the Angular client marks every API request as OIDC-only. `/`, `/v2` and `/v2/` redirect to `/operator/`. Practice endpoints require device Bearer tokens. Keep ingress restricted and require HTTPS. The local Keycloak realm is demo-only. The historical Quarkus audit and this runbook are not security assessments of the current Spring service.
 >
 > **Database migration:** Production uses Flyway and does not reset or seed
 > data at startup. Existing nonempty schemas without Flyway history are not
@@ -48,22 +48,17 @@ to deploy it.
 ```text
 GitHub (main) → GitHub Actions → Azure Container Registry
                                       ↓
-Browser / Flutter → HTTPS → Azure Container App → PostgreSQL Flexible Server
+Operator browser → HTTPS → Azure Container App → PostgreSQL Flexible Server
+Flutter practice app → HTTPS API → Azure Container App → PostgreSQL Flexible Server
 ```
 
 `services/planb_backend/Dockerfile` builds the Spring Boot service, which serves
-the website and REST API on port `8080`. Its default image uses the in-memory
+the Angular operator frontend and REST API on port `8080`. Its default image uses the in-memory
 seeded H2 demo profile. This runbook builds with `SPRING_BUILD_PROFILE=prod`
 and sets `SPRING_PROFILES_ACTIVE=prod` for PostgreSQL; do not use the demo profile
 for persistent or real data. Cosmos DB NoSQL is not a drop-in replacement for the
 current JDBC/Hibernate access. The original Quarkus service remains available
 for comparison under `archive/status-backend/`.
-
-The optional Flutter practice web app is not built by the Dockerfile. To include
-it, build it with `REQUIRE_HTTPS=true ./scripts/build-web-app.sh` before creating
-the Docker build context; the script replaces the existing generated
-`services/planb_backend/src/main/resources/static/app/` directory. A clean CI
-checkout has no web build unless the workflow adds that build step.
 
 ## 1. Confirm prerequisites and resource names
 

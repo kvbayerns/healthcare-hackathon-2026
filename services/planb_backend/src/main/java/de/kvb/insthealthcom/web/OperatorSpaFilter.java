@@ -22,7 +22,7 @@ public class OperatorSpaFilter extends OncePerRequestFilter {
         String path = request.getServletPath();
         if (request.getPathInfo() != null) path += request.getPathInfo();
         boolean navigationMethod = "GET".equals(request.getMethod()) || "HEAD".equals(request.getMethod());
-        if (navigationMethod && path.equals("/operator")) {
+        if (navigationMethod && (path.equals("/operator") || path.equals("/") || path.equals("/v2") || path.equals("/v2/"))) {
             String query = request.getQueryString();
             response.sendRedirect(request.getContextPath() + "/operator/" + (query == null ? "" : "?" + query));
             return;

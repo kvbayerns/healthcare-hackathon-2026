@@ -14,7 +14,6 @@
         <dependency><groupId>org.flywaydb</groupId><artifactId>flyway-database-postgresql</artifactId></dependency>
         <dependency><groupId>org.postgresql</groupId><artifactId>postgresql</artifactId><scope>runtime</scope></dependency>
         <dependency><groupId>com.h2database</groupId><artifactId>h2</artifactId><scope>runtime</scope></dependency>
-        <dependency><groupId>org.webjars</groupId><artifactId>swagger-ui</artifactId><version>5.36.0</version></dependency>
         <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-security</artifactId></dependency>
         <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-oauth2-resource-server</artifactId></dependency>
         <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-webmvc-test</artifactId><scope>test</scope></dependency>
@@ -36,7 +35,7 @@
             <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-failsafe-plugin</artifactId><executions><execution><goals><goal>integration-test</goal><goal>verify</goal></goals></execution></executions></plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId><artifactId>maven-clean-plugin</artifactId>
-                <executions><execution><id>clean-packaged-operator-frontend</id><phase>generate-resources</phase><goals><goal>clean</goal></goals><configuration><excludeDefaultDirectories>true</excludeDefaultDirectories><filesets><fileset><directory>${project.build.outputDirectory}/static/operator</directory></fileset></filesets></configuration></execution></executions>
+                <executions><execution><id>clean-packaged-operator-frontend</id><phase>generate-resources</phase><goals><goal>clean</goal></goals><configuration><excludeDefaultDirectories>true</excludeDefaultDirectories><filesets><fileset><directory>${project.build.outputDirectory}/static/operator</directory></fileset><fileset><directory>${project.build.outputDirectory}/static</directory><includes><include>operator-client.js</include><include>index.html</include><include>app.css</include><include>app.js</include><include>crisis.css</include><include>crisis.js</include><include>stats.css</include><include>stats.js</include><include>api.js</include><include>compose.js</include><include>activity.js</include><include>dashboard-loader.js</include><include>dashboard-state.js</include><include>v2/**</include><include>app/**</include><include>praxis/**</include><include>praxis-v2/**</include><include>starter.html</include><include>webjars/**</include><include>swagger-ui/**</include></includes></fileset><fileset><directory>${project.build.outputDirectory}/META-INF/resources/webjars</directory><includes><include>swagger-ui/**</include></includes></fileset></filesets></configuration></execution></executions>
             </plugin>
             <plugin>
                 <groupId>org.openapitools</groupId><artifactId>openapi-generator-maven-plugin</artifactId><version>7.28.0</version>
@@ -52,16 +51,11 @@
                 </execution></executions>
             </plugin>
             <plugin>
-                <groupId>org.apache.maven.plugins</groupId><artifactId>maven-dependency-plugin</artifactId>
-                <executions><execution><id>operator-generator</id><phase>generate-resources</phase><goals><goal>copy</goal></goals><configuration><artifactItems><artifactItem><groupId>org.openapitools</groupId><artifactId>openapi-generator-cli</artifactId><version>7.28.0</version><outputDirectory>${project.build.directory}/tools</outputDirectory><destFileName>openapi-generator-cli.jar</destFileName></artifactItem></artifactItems></configuration></execution></executions>
-            </plugin>
-            <plugin>
                 <groupId>org.codehaus.mojo</groupId><artifactId>exec-maven-plugin</artifactId><version>3.7.0</version>
                 <executions>
-                    <execution><id>install-operator-build</id><phase>initialize</phase><goals><goal>exec</goal></goals><configuration><workingDirectory>${project.basedir}/../operator-client</workingDirectory><executable>npm</executable><arguments><argument>ci</argument><argument>--no-audit</argument><argument>--no-fund</argument></arguments></configuration></execution>
+                    <execution><id>install-operator-contract-tools</id><phase>initialize</phase><goals><goal>exec</goal></goals><configuration><workingDirectory>${project.basedir}/../operator-client</workingDirectory><executable>npm</executable><arguments><argument>ci</argument><argument>--no-audit</argument><argument>--no-fund</argument></arguments></configuration></execution>
                     <execution><id>install-operator-frontend</id><phase>initialize</phase><goals><goal>exec</goal></goals><configuration><workingDirectory>${project.basedir}/../operator-frontend</workingDirectory><executable>npm</executable><arguments><argument>ci</argument><argument>--no-audit</argument><argument>--no-fund</argument></arguments></configuration></execution>
                     <execution><id>merge-public-contracts</id><phase>initialize</phase><goals><goal>exec</goal></goals><configuration><workingDirectory>${project.basedir}/../operator-client</workingDirectory><executable>node</executable><arguments><argument>merge-server-contracts.mjs</argument><argument>${project.build.directory}/generated-contracts/server.json</argument></arguments></configuration></execution>
-                    <execution><id>build-operator-client</id><phase>generate-resources</phase><goals><goal>exec</goal></goals><configuration><workingDirectory>${project.basedir}/../operator-client</workingDirectory><executable>npm</executable><arguments><argument>run</argument><argument>build</argument></arguments><environmentVariables><OPENAPI_GENERATOR_JAR>${project.build.directory}/tools/openapi-generator-cli.jar</OPENAPI_GENERATOR_JAR><OPERATOR_CLIENT_OUTPUT>${project.build.outputDirectory}/static/operator-client.js</OPERATOR_CLIENT_OUTPUT></environmentVariables></configuration></execution>
                     <execution><id>build-operator-frontend</id><phase>generate-resources</phase><goals><goal>exec</goal></goals><configuration><workingDirectory>${project.basedir}/../operator-frontend</workingDirectory><executable>npm</executable><arguments><argument>run</argument><argument>build</argument><argument>--</argument><argument>--base-href</argument><argument>/operator/</argument><argument>--output-path</argument><argument>${project.build.directory}/generated-operator-frontend</argument></arguments></configuration></execution>
                 </executions>
             </plugin>

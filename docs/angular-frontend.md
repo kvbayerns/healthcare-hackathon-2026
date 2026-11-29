@@ -1,38 +1,33 @@
 # Angular-Frontend für das Operator-Dashboard
 
-Status: Die Dashboard-Migration ist abgeschlossen. Das Angular-Dashboard bleibt unter `/operator/`; das bisherige Dashboard bleibt unter `/`.
+Status: Die Dashboard-Migration ist abgeschlossen. Das Angular-Dashboard ist unter `/operator/` kanonisch; die alten Einstiege `/`, `/v2` und `/v2/` leiten für GET/HEAD dorthin um.
 
-Gegenstand ist ausschließlich das Operator-Dashboard (KVB), das heute unter `/`
-direkt von Spring MVC ausgeliefert wird. Der Vertrag
+Gegenstand ist das Operator-Dashboard (KVB). Der Vertrag
 [`contracts/operator-openapi.yaml`](../contracts/operator-openapi.yaml) bleibt die
 einzige Quelle der Wahrheit für die REST-Schnittstellen.
 
-## 1. Ausgangslage
+## 1. Früheres Vanilla-JS-Dashboard (historischer Stand)
 
-- Statische Dateien in `services/planb_backend/src/main/resources/static/`:
-  `index.html`, `app.js`, `crisis.js`, `stats.js`, `api.js`, `compose.js`,
-  `activity.js`, `dashboard-loader.js`, `v2/v2.js`, dazu CSS (ca. 1.700 Zeilen JS).
-- Klassische Skripte mit globalem `state` und HTML aus Template-Strings
-  (`innerHTML`); kein Typsystem, keine Komponenten.
-- Der Client `OperatorClient` wird im Maven-Build aus dem Vertrag erzeugt
-  (`services/operator-client`: openapi-generator 7.28.0, `typescript-fetch`,
-  esbuild-IIFE als `operator-client.js`).
-- MapLibre GL kommt per CDN (unpkg), Schriften von Google Fonts. Die
-  Content-Security-Policy in `index.html` ist dadurch aufgeweitet.
+Die frühere Vanilla-JS-Oberfläche und ihre statischen Dateien wurden entfernt.
+Die Beschreibung hier dokumentiert nur den Stand vor der Migration: klassische
+Skripte mit globalem `state`, HTML aus Template-Strings, ein generierter
+Fetch-Client und externe Karten-/Schrift-CDNs. Diese Implementierung wird nicht
+mehr ausgeliefert; die CSP-Hinweise und Dateinamen aus der alten Oberfläche sind
+keine aktuelle Betriebs- oder Build-Anleitung.
 - Der Dashboard-Zustand ist ein einzelner Snapshot (`/api/dashboard/state`)
   für genau einen aktiven Bearbeiter.
 
 ## 2. Vor- und Nachteile gegenüber der aktuellen Lösung
 
-| | Angular | Heute (Vanilla-JS) |
+| | Angular (aktuell) | Vanilla-JS (historisch) |
 |---|---|---|
 | Wartbarkeit | Komponenten, Typen, klare Struktur, Standard-Tooling (Lint, Unit-Tests, HMR) | Globale Variablen, Skriptreihenfolge, Template-Strings |
-| API-Anbindung | Generierte `typescript-angular`-Services direkt nutzbar; Vertragsänderungen brechen den Build | Handgeschriebene Brücke (`api.js`, `src/index.ts`) über generierten Fetch-Client |
-| Barrierefreiheit | Angular CDK a11y (Focus-Trap, `LiveAnnouncer`, Tastatur-Manager), `angular-eslint` mit Regelsatz `template/accessibility`, gut automatisiert testbar | Teilweise vorhanden (`aria-label`, `role`, `<button>`-Marker), aber nicht systematisch geprüft |
+| API-Anbindung | Services der Angular-Oberfläche | Handgeschriebene Brücke über generierten Fetch-Client |
+| Barrierefreiheit | Angular CDK a11y (Focus-Trap, `LiveAnnouncer`, Tastatur-Manager), `angular-eslint` mit Regelsatz `template/accessibility`, gut automatisiert testbar | Teilweise vorhanden, aber nicht systematisch geprüft |
 | Abhängigkeiten | MapLibre aus npm gebündelt: offlinefähig, strengere CSP möglich | CDN-Abhängigkeit zur Laufzeit |
-| Aufwand | Hoch (Größenordnung L): Neuimplementierung aller Seiten und der Karte | Kein Aufwand |
+| Aufwand | Aktuelle, gepflegte Oberfläche | Neuimplementierung war nötig |
 | Team | TypeScript, Signals und RxJS müssen gelernt werden | Bekannt, aber ohne Struktur schwer zu erweitern |
-| Betrieb | Node im Build; Angular-Artefakte müssen in das Spring-Backend-Paket gelangen | Kein Frontend-Build außer dem Client-Bundle |
+| Betrieb | Node im Build; Angular-Artefakte werden in das Spring-Backend-Paket übernommen | Kein Frontend-Build außer dem Client-Bundle |
 | Risiko | Funktionsverlust bei der Portierung, Barrierefreiheit entsteht nicht automatisch | Wachsende Komplexität, kein Test- und Typnetz |
 
 Angular macht das Dashboard nicht von selbst barrierefrei. Es liefert Bausteine
@@ -56,7 +51,7 @@ Querschnitt:
 - Befehlspalette (Strg/⌘ K), Hell/Dunkel-Modus, Sprache DE/EN, Hilfe- und
   Konto-Dialoge, Toast-Meldungen.
 - Demo-/Live-Modus: Kennzeichnung, `mode.switchUrl`, Simulation nur im Demo-Modus.
-- Anmeldung: `/operator/` nutzt bei aktivierter OIDC-Konfiguration Authorization Code mit PKCE und sendet `X-Operator-Auth: oidc` bei jedem Operator-API-Aufruf. Ohne OIDC-Konfiguration bleibt die Basic-Challenge für lokale Kompatibilität aktiv; `/` behält Basic. OIDC-Abmeldung beendet nur die Operator-IdP-Sitzung, nicht separat gespeicherte Basic-Anmeldedaten des bisherigen Dashboards.
+- Anmeldung: `/operator/` nutzt bei aktivierter OIDC-Konfiguration Authorization Code mit PKCE und sendet `X-Operator-Auth: oidc` bei jedem Operator-API-Aufruf. Ohne OIDC-Konfiguration bleibt die Basic-Challenge für lokale Kompatibilität aktiv. `/`, `/v2` und `/v2/` leiten zum kanonischen Operator-Einstieg um.
 - Polling (ca. 4 s) mit `since`-Cursor, Outbox (Nachricht wird erneut gesendet,
   bis das Backend mit 2xx oder 4xx antwortet), Störung schließen.
 - Speichern des Dashboard-Snapshots (serialisierte Warteschlange, Fehlermeldung
@@ -95,7 +90,7 @@ Im Vertrag, aber ohne Oberfläche: `listKvbMessages`, `listAccounts`,
 - Aktuelle Oberfläche mit axe-core und Playwright prüfen, Ergebnis ablegen.
 - Playwright-Charakterisierungstests für die Kernabläufe schreiben (Anmeldung,
   Filter, Nachricht senden, Antworten eingehen, Störung schließen).
-  Vorhandene Tests dienen als Vorlage: `services/planb_backend/src/test/js/` und
+  Vorhandene Angular- und Vertragstests dienen als Vorlage: `services/operator-frontend/` und
   `services/operator-client/test/contracts.test.mjs`.
 
 ### Schritt 1: Angular-Projekt anlegen
@@ -103,28 +98,18 @@ Im Vertrag, aber ohne Oberfläche: `listKvbMessages`, `listAccounts`,
   Router, SCSS und strikter TypeScript- und Template-Prüfung; ohne SSR.
 - `angular-eslint` mit Accessibility-Regeln und Node.js 26 sind konfiguriert.
 
-### Schritt 2: In Spring MVC einbinden
-- Den Angular-Build in den Maven-Lifecycle integrieren und seine Ausgabe als
-  statische Ressourcen in das Spring-Boot-Paket übernehmen. Spring MVC liefert
-  diese aus; API-, Authentifizierungs- und Health-Routen dürfen nicht vom
-  SPA-Routing oder Fallback auf `index.html` abgefangen werden.
-- Für die Entwicklung einen Angular-Dev-Server mit Proxy zum Backend vorsehen.
-- Während der Migration parallel zum alten Dashboard (anderer Pfad oder
-  `base href`); erst nach Funktionsgleichheit auf `/` umstellen.
+### Schritt 2: In Spring MVC einbinden (umgesetzt)
+- Der Angular-Build wird über Maven als statische Ressource unter `/operator/`
+  in das Spring-Boot-Paket übernommen. API-, Authentifizierungs- und Health-
+  Routen werden nicht vom SPA-Fallback abgefangen.
+- Die alten Einstiege `/` und `/v2/` leiten für GET/HEAD auf `/operator/` um.
 
-### Schritt 3: Generierten Client einbinden
-- Generator `typescript-angular` mit **7.28.0** (gleiche Version wie
-  `pom.xml`), Eingabe `contracts/operator-openapi.yaml`, Ausgabe in ein
-  generiertes, nicht eingechecktes Verzeichnis. Optionen u. a. `ngVersion`,
-  `providedIn=root`; Optionen gegen `config-help` prüfen.
-- Auswirkung `format: date-time`: Der heutige Code reicht `since`-Cursor als
-  exakte Server-Strings durch (`cursor()` in `src/index.ts`). Dieses Verhalten
-  per Generator-Option oder dünnem Adapter beibehalten.
-- `provideHttpClient` mit `withFetch()` und Interceptor: `Accept: application/json`,
-  Header `X-Requested-With: XMLHttpRequest` bei schreibenden Aufrufen,
-  Same-Origin-Credentials, einheitliche Fehlerabbildung, 401-Behandlung.
-- Build bricht ab, wenn die Generierung scheitert; Prüfung, dass kein
-  Vertragsstand veraltet ist, in die CI aufnehmen.
+### Schritt 3: API-Vertrag und Adapter (umgesetzt)
+- Die Operator-API bleibt an `contracts/operator-openapi.yaml` gebunden; der
+  Maven-Build integriert den generierten Spring-Serververtrag.
+- Die Angular-Oberfläche verwendet ihren API-Adapter mit Same-Origin-Credentials,
+  `X-Requested-With: XMLHttpRequest` bei schreibenden Aufrufen und einheitlicher
+  Fehlerbehandlung. Cursorwerte werden als exakte Server-Strings weitergegeben.
 
 ### Schritt 4: Architektur
 - Ordner `core` (API, Anmeldung, Polling, Sprache, Theme), `shared`
@@ -179,7 +164,7 @@ Empfohlene Reihenfolge, jeweils mit Paritätstest:
 ### Schritt 9: Sicherheit und Datenschutz
 - CSP anschließend straffen: unpkg entfernen, Schriften (Roboto) selbst
   hosten statt von Google Fonts zu laden, `unsafe-inline` prüfen.
-- OIDC-Zugriffstoken nur im Sitzungsspeicher; keine dauerhafte `localStorage`-Ablage. Produktionsbetrieb ausschließlich mit HTTPS. `/` behält separat Basic.
+- OIDC-Zugriffstoken nur im Sitzungsspeicher; keine dauerhafte `localStorage`-Ablage. Produktionsbetrieb ausschließlich mit HTTPS. Der kanonische Einstieg ist `/operator/`; `/`, `/v2` und `/v2/` leiten dorthin um.
 - Keine Echtdaten in Tests, Screenshots oder Videos; synthetische Daten nutzen.
 
 ### Schritt 10: Tests und CI
@@ -193,7 +178,7 @@ Empfohlene Reihenfolge, jeweils mit Paritätstest:
 
 ### Schritt 11: Umstellung und Aufräumen
 - Funktionsgleichheit anhand der Liste in Abschnitt 3 abnehmen.
-- `/` bleibt das bisherige Dashboard, `/operator/` das Angular-Dashboard. Beide teilen den Snapshot; Entfernen oder Umleiten des alten Einstiegs braucht eine neue Entscheidung.
+- `/operator/` ist das kanonische Angular-Dashboard; `/`, `/v2` und `/v2/` leiten dorthin um.
 - READMEs aktualisieren (`README.md`, `contracts/README.md`), Erklärung zur
   Barrierefreiheit veröffentlichen.
 

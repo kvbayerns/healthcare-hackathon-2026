@@ -55,13 +55,6 @@ jobs:
         working-directory: services/operator-client
         run: npm run test:contracts
 
-      - name: Install dashboard test dependencies
-        working-directory: services/planb_backend
-        run: npm ci --no-audit --no-fund
-
-      - name: Run dashboard regression tests
-        working-directory: services/planb_backend
-        run: node --test src/test/js/dashboard.test.js src/test/js/dashboard-mode.test.js src/test/js/dashboard-operator.test.js
 
       - name: Run Angular unit tests
         working-directory: services/operator-frontend

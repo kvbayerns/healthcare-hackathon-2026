@@ -101,9 +101,7 @@ and [practice app](mobil/app/README.md#2-connect-it-to-the-dashboard--backend) i
 Open <http://localhost:8080/operator/> and sign in with `staffdemo` and the staff
 password from step 3. Use **Crisis map** in the navigation to open the live map.
 If the dashboard cannot load, check the backend terminal for startup errors.
-The previous dashboard remains available at <http://localhost:8080/>. Both use
-the same saved dashboard state; avoid editing them concurrently to prevent one
-dashboard from overwriting the other's changes.
+For compatibility, `/` and `/v2` (or `/v2/`) redirect to the Angular dashboard at `/operator/`.
 
 Optional: To use Keycloak OIDC in `/operator/`, start the local demo realm and enable the runtime configuration before starting the backend:
 
@@ -118,7 +116,7 @@ export OPERATOR_OIDC_AUDIENCE=operator-api
 ./scripts/run-dashboard.sh
 ```
 
-Sign in to the Angular dashboard with the synthetic local account `operatordemo` / `operator-demo-password`. This realm is for local testing only; never use its credentials in production. OIDC sign-out applies to `/operator/`; the previous dashboard at `/` keeps its separate Basic authentication. Stop the local identity provider with `docker compose --project-name planb-oidc-demo -f infra/local/oidc/compose.yaml down --volumes`.
+Sign in to the Angular dashboard with the synthetic local account `operatordemo` / `operator-demo-password`. This realm is for local testing only; never use its credentials in production. OIDC sign-out applies to `/operator/`. Stop the local identity provider with `docker compose --project-name planb-oidc-demo -f infra/local/oidc/compose.yaml down --volumes`.
 
 ### 5. Create a practice account
 
@@ -171,22 +169,19 @@ real practice responses.
 Stop Flutter with `q` in its terminal and the backend with `Ctrl+C` in its
 terminal. On restart, repeat steps 3–6 to recreate the demo account.
 
-### Optional: run the practice app in a browser
+### Optional: build the practice app for separate web hosting
 
-With Flutter installed, build the web app from the repository root:
+With Flutter installed, build the standalone web artifact from the repository root:
 
 ```bash
 ./scripts/build-web-app.sh
 ```
 
-This replaces `services/planb_backend/src/main/resources/static/app/` with the
-generated build; preserve any files there that you need before running it.
-Start or restart the Spring Boot backend, open <http://localhost:8080/app/>,
-and sign in with the practice account from step 5. The web app uses the same
-backend origin. For a phone, use the trusted-network address from `--share`.
-The generated build is not checked in and must be built before packaging if it
-should be included in the JAR or Docker image. See the
-[practice app guide](mobil/app/README.md#2a-practice-app-in-a-browser).
+The build is written to `mobil/app/build/web`; it is not copied into or served
+by the backend. The backend's only browser app is the Angular operator frontend
+at <http://localhost:8080/operator/>. The practice workflow remains available
+in the native Flutter app; a browser build must be hosted separately and
+configured to reach the backend API.
 
 **Troubleshooting:**
 
@@ -194,7 +189,7 @@ should be included in the JAR or Docker image. See the
   `JAVA_HOME` if the wrong JDK is selected.
 - Port 8080 in use: stop the other server, or run `cd services/planb_backend &&
   ./mvnw spring-boot:run -Dspring-boot.run.arguments=--server.port=8081` and use
-  port 8081 for the dashboard, account request and app.
+  port 8081 for the dashboard and account request.
 - Phone cannot connect: confirm both devices are on the same trusted network,
   use `--share`, check the firewall and use the backend machine's address rather
   than the phone's `localhost`. Android release builds require HTTPS; use the
@@ -224,8 +219,9 @@ The app and operator dashboard have separate machine-readable contracts:
 [`contracts/operator-openapi.yaml`](contracts/operator-openapi.yaml).
 The Spring Boot build merges both contracts and uses OpenAPI Generator 7.28.0's
 `spring` server generator for the interfaces implemented by the Spring MVC service.
-It also generates the TypeScript operator client. The Flutter practice client is
-generated from the practice contract using the same generator version. Domain decisions are in
+The Angular dashboard calls the operator API; `services/operator-client` provides
+contract merging and validation. The Flutter practice client is generated from
+the practice contract using the same generator version. Domain decisions are in
 [`contracts/mobile-api.md`](contracts/mobile-api.md); change the relevant contract
 first when changing an endpoint.
 
@@ -242,7 +238,7 @@ services/planb_backend/       Spring Boot API + KVB dashboard (default backend)
 archive/status-backend/       Historical Quarkus service for comparison
 contracts/                    Shared API contract (OpenAPI + decisions)
 docs/                         Challenge docs, handover spec, crisis-map concept
-services/operator-client/     Generated TypeScript client build and contract tests
+services/operator-client/     contract merge and validation tooling
 services/operator-frontend/   Angular operator dashboard and integration tests
 scripts/                      Local start, Flutter web build and data helpers
 testdata/synthetic/           Synthetic-only demo and test data
@@ -266,14 +262,12 @@ running Docker-compatible container runtime:
 ```bash
 (cd services/planb_backend && ./mvnw verify)
 (cd services/operator-client && npm ci && npm run test:contracts)
-(cd services/planb_backend && npm ci && node --test src/test/js/dashboard.test.js src/test/js/dashboard-mode.test.js src/test/js/dashboard-operator.test.js)
 ```
 
 `verify` runs the Spring HTTP tests and PostgreSQL/Flyway integration tests using
 isolated Testcontainers, including a packaged production-profile restart. It needs
 Docker even though the local H2 demo does not. The contract test starts the JAR
-produced by `verify` against an isolated in-memory demo database. The Node command
-matches the dashboard regression tests in CI.
+produced by `verify` against an isolated in-memory demo database.
 
 The Angular dashboard tests run separately against an isolated demo backend:
 
@@ -298,7 +292,7 @@ CSRF rejection/acceptance and OIDC logout; it requires Docker and stops its Keyc
   contributors, ODbL, snapshot 27 Nov 2026) and 96 real Bavarian districts.
   Practice and doctor names are fictional; seeded availability is not live evidence.
 - No patient data. Never commit real personal data, credentials or tokens.
-- The legacy dashboard at `/` uses HTTP Basic; `/operator/` can use OIDC bearer tokens when enabled. The practice app uses a separate device Bearer token. Use HTTPS and trusted proxy configuration outside local demos.
+- The `/operator/` dashboard uses OIDC bearer tokens when enabled and retains the Basic fallback when OIDC is disabled. `/`, `/v2` and `/v2/` redirect to `/operator/`; the practice app uses a separate device Bearer token. Use HTTPS and trusted proxy configuration outside local demos.
 
 ## Demo
 

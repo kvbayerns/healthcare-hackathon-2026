@@ -6,25 +6,11 @@ import org.junit.jupiter.api.Test;
 import static io.restassured.RestAssured.given;
 import static de.kvb.insthealthcom.web.TestRequests.staff;
 import static de.kvb.insthealthcom.web.TestRequests.practice;
-import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.greaterThanOrEqualTo;
 import static org.hamcrest.Matchers.is;
 
 class StatusResourceTest extends SpringApiTest {
 
-    @Test
-    void servesDashboard() {
-        given()
-                .when().get("/")
-                .then()
-                .statusCode(200)
-                .body(containsString("Plan B · KVB"));
-        given()
-                .when().get("/starter.html")
-                .then()
-                .statusCode(200)
-                .body(containsString("InstHealthCom Status Dashboard"));
-    }
 
     @Test
     void listsAndCreatesStatus() {
