@@ -62,6 +62,12 @@ for persistent or real data. Cosmos DB NoSQL is not a drop-in replacement for th
 current JDBC/Hibernate access. The original Quarkus service remains available
 for comparison under `archive/status-backend/`.
 
+The optional Flutter practice web app is not built by the Dockerfile. To include
+it, build it with `REQUIRE_HTTPS=true ./scripts/build-web-app.sh` before creating
+the Docker build context; the script replaces the existing generated
+`services/planb_backend/src/main/resources/static/app/` directory. A clean CI
+checkout has no web build unless the workflow adds that build step.
+
 ## 1. Confirm prerequisites and resource names
 
 - Access to the Azure subscription and resource group, with permission to create
@@ -69,7 +75,9 @@ for comparison under `archive/status-backend/`.
 - An authorized person to assign Azure roles and create a Microsoft Entra app
   and federated credential.
 - Access to GitHub repository settings for Actions secrets and variables.
-- Java 25 or newer for local tests and Azure CLI for the command in step 5.
+- Java 25 or newer, Node.js 20 or newer, npm and a Docker-compatible runtime
+  for local tests; the PostgreSQL tests use isolated Testcontainers. Azure CLI
+  is needed for the command in step 5.
 - An approved region, budget, network design, deployment branch, and owner.
 
 If the organizers provision Azure resources, use **Issues → New issue → Request
@@ -340,6 +348,11 @@ jobs:
           distribution: temurin
           java-version: "25"
           cache: maven
+
+      - name: Set up Node.js 26
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '26'
 
       - name: Test
         working-directory: services/planb_backend

@@ -3,6 +3,10 @@
 **Healthcare Hackathon Bayern · Challenge #2 · Kassenärztliche Vereinigung Bayerns (KVB)**
 Prototype documentation · 27 November 2026
 
+> Historical standalone prototype description. The referenced HTML file is not
+> present in this repository. For the current Spring Boot dashboard and startup
+> instructions, see the [root README](../../README.md).
+
 ---
 
 ## 1. The idea in one sentence

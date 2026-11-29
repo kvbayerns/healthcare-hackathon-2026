@@ -153,6 +153,23 @@ real practice responses.
 Stop Flutter with `q` in its terminal and the backend with `Ctrl+C` in its
 terminal. On restart, repeat steps 3–6 to recreate the demo account.
 
+### Optional: run the practice app in a browser
+
+With Flutter installed, build the web app from the repository root:
+
+```bash
+./scripts/build-web-app.sh
+```
+
+This replaces `services/planb_backend/src/main/resources/static/app/` with the
+generated build; preserve any files there that you need before running it.
+Start or restart the Spring Boot backend, open <http://localhost:8080/app/>,
+and sign in with the practice account from step 5. The web app uses the same
+backend origin. For a phone, use the trusted-network address from `--share`.
+The generated build is not checked in and must be built before packaging if it
+should be included in the JAR or Docker image. See the
+[practice app guide](mobil/app/README.md#2a-practice-app-in-a-browser).
+
 **Troubleshooting:**
 
 - Java or Flutter not found: finish installation and reopen the terminal; use
@@ -203,23 +220,42 @@ first when changing an endpoint.
 ## Repository structure
 
 ```text
-mobil/app/ Flutter practice app
+mobil/app/                    Flutter practice app
 services/planb_backend/       Spring Boot API + KVB dashboard (default backend)
 archive/status-backend/       Historical Quarkus service for comparison
 contracts/                    Shared API contract (OpenAPI + decisions)
 docs/                         Challenge docs, handover spec, crisis-map concept
-scripts/                      run-dashboard.sh/.cmd, build_bavaria_data.py
+services/operator-client/     Generated TypeScript client build and contract tests
+scripts/                      Local start, Flutter web build and data helpers
 testdata/synthetic/           Synthetic-only demo and test data
 infra/local/                  Local development infrastructure
 presentation/                 Final slides and demo materials
 ```
 
 The default backend runs with `cd services/planb_backend && ./mvnw spring-boot:run`.
-For a packaged demo, use `./mvnw package` and `java -jar target/planb-backend.jar`
-in that directory. The [Azure deployment guide](docs/azure-container-apps-deployment.md)
-describes the Spring PostgreSQL production profile. The original Quarkus service
+For a packaged demo without running tests, use `./mvnw -DskipTests package` and
+`java -jar target/planb-backend.jar` in that directory. Configure staff credentials
+as in step 3. The [Azure deployment guide](docs/azure-container-apps-deployment.md)
+describes the Spring Boot PostgreSQL production profile. The original Quarkus service
 is retained under [`archive/status-backend/`](archive/status-backend/) for comparison;
 its documentation is historical.
+
+## Backend tests
+
+From the repository root, with Java 25+, Node.js 20+ and a running Docker-compatible
+container runtime:
+
+```bash
+(cd services/planb_backend && ./mvnw verify)
+(cd services/operator-client && npm ci && npm run test:contracts)
+(cd services/planb_backend && npm ci && node --test src/test/js/dashboard.test.js src/test/js/dashboard-mode.test.js src/test/js/dashboard-operator.test.js)
+```
+
+`verify` runs the Spring HTTP tests and PostgreSQL/Flyway integration tests using
+isolated Testcontainers, including a packaged production-profile restart. It needs
+Docker even though the local H2 demo does not. The contract test starts the JAR
+produced by `verify` against an isolated in-memory demo database. The Node command
+matches the dashboard regression tests in CI.
 
 ## Data, privacy and limits
 

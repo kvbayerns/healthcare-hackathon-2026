@@ -1,7 +1,9 @@
-# API-Vertrag: Mobile-App ↔ Status-Backend
+# API-Domänennotizen: Praxis-App ↔ Spring-Boot-Backend
 
-Stand: 27.11.2026, 11:45; KVB-Endpunkte ergänzt 27.11.2026 nachmittags. Änderungen erst hier abstimmen, dann in App und
-Backend umsetzen. App: Seong/Leon. Backend + KVB-Dashboard: anderes Team.
+Die verbindlichen Schnittstellen stehen in [`practice-openapi.yaml`](practice-openapi.yaml)
+und [`operator-openapi.yaml`](operator-openapi.yaml). Diese Notizen erläutern
+Fachregeln und die Demo; bei Abweichungen gelten die OpenAPI-Verträge. Änderungen
+zuerst in den Verträgen abstimmen und dann in App und Backend umsetzen.
 
 ## Grundregeln
 
@@ -28,9 +30,12 @@ Backend umsetzen. App: Seong/Leon. Backend + KVB-Dashboard: anderes Team.
   Keine Meldung = „unbekannt“, nie als geöffnet werten.
 - Zeitangaben ISO 8601 in UTC.
 
-## Vorhanden im Backend (StatusResource.java)
+## Status im Spring-Boot-Backend (`web/StatusResource.java`)
 
-### POST /api/status  ← App nutzt das
+### POST /api/status  ← Praxis-API
+
+Die aktuelle Flutter-Oberfläche hat keinen Status-Button; Störungsmeldungen
+erzeugen serverseitig entsprechende Statusmeldungen.
 
 ```json
 { "practiceName": "Praxis Dr. Huber", "status": "LIMITED", "message": "optional" }
@@ -42,10 +47,10 @@ Antwort `201`.
 
 Alle Praxen, neueste zuerst.
 
-## Neu fürs Backend: Nachrichten (KVB → App)
+## Nachrichten (KVB → App)
 
-Die App ist fertig und nutzt bis dahin Demo-Nachrichten. Einschalten mit
-`--dart-define=MESSAGES_FROM_BACKEND=true`.
+Die Praxis-App verwendet die implementierte Spring-Boot-API mit
+`--dart-define=MESSAGES_FROM_BACKEND=true` und einer Backend-Adresse.
 
 ### GET /api/practice/messages  (Bearer-Token)
 
@@ -54,7 +59,7 @@ Nur Nachrichten, die die KVB an **diese** Praxis (oder an alle) geschickt hat.
 ```json
 [
   {
-    "id": "m-1",
+    "id": "1",
     "type": "SURVEY",
     "title": "Ist Ihre Praxis heute geöffnet?",
     "body": "Abfrage der KVB für Ihr Gebiet.",
@@ -75,11 +80,12 @@ Nur Nachrichten, die die KVB an **diese** Praxis (oder an alle) geschickt hat.
 { "answer": "Geöffnet" }
 ```
 
-Erfolg `200`/`201`/`204`. Eine Antwort pro Praxis; alle Geräte der Praxis sehen sie.
+Erfolg `201` bei der ersten Antwort, `200` beim Ändern. Eine Antwort pro Praxis;
+alle Geräte der Praxis sehen sie.
 
-### KVB-Dashboard → Backend (umgesetzt, Stand 27.11.2026)
+### KVB-Dashboard → Backend
 
-Implementiert in `KvbMessageResource.java`, getestet in `MessageApiTest.java`.
+Implementiert in `web/KvbMessageResource.java`, getestet in `web/MessageApiTest.java`.
 
 #### POST /api/kvb/messages  ← nur Dashboard
 
@@ -150,9 +156,9 @@ Demo-Praxis der App auf der Karte erscheint, ordnet das Dashboard **„Praxis Dr
 einem Standort in Regensburg zu (`DEMO_LINKS` in `api.js`). Weitere App-Praxen dort
 eintragen. Später kommt der Standort aus dem Register.
 
-### Nachrichten Praxis → KVB (neu, Stand 27.11.2026 nachmittags)
+### Nachrichten Praxis → KVB
 
-Spezifiziert in `practice-openapi.yaml` und `operator-openapi.yaml`, implementiert in `NotesResource.java`, getestet in `NotesApiTest.java`.
+Spezifiziert in `practice-openapi.yaml` und `operator-openapi.yaml`, implementiert in `web/NotesResource.java`, getestet in `web/NotesApiTest.java`.
 
 - `POST /api/practice/notes` (Bearer-Token), Body `{ "text": "…" }` (1–1000 Zeichen) → `201` mit der gespeicherten Nachricht.
 - `GET /api/practice/notes` (Bearer-Token) → eigene gesendete Nachrichten, neueste zuerst, mit `read` (hat die KVB sie gelesen).

@@ -5,7 +5,7 @@ import '../auth/auth_service.dart';
 /// Art der Störung, die eine Praxis an die KVB meldet.
 ///
 /// Gleiche Arten und Schlüssel wie „New incident“ im KVB-Dashboard
-/// (`TYPES` in services/status-backend/.../crisis.js).
+/// (`TYPES` in services/planb_backend/src/main/resources/static/crisis.js).
 enum DisruptionKind {
   flood('flood', 'Hochwasser'),
   power('power', 'Stromausfall'),

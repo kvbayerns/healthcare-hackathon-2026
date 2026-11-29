@@ -12,7 +12,14 @@ Flutter practice client is generated from the practice contract;
 regenerate it with `mobil/app/tool/generate_practice_api.sh` and verify it with
 `--check`. OpenAPI Generator 7.28.0 is pinned for all three generators.
 
-After packaging the default Spring demo with `cd services/planb_backend && ./mvnw package`,
-run `cd services/operator-client && npm ci && npm run test:contracts` from the
-repository root. The test starts an isolated in-memory service and checks actual
-practice and operator responses against their schemas through a complete workflow.
+From the repository root, package the Spring Boot demo and run the HTTP contract
+tests against the generated JAR:
+
+```bash
+(cd services/planb_backend && ./mvnw -DskipTests package)
+(cd services/operator-client && npm ci && npm run test:contracts)
+```
+
+The contract test starts an isolated in-memory service and checks actual practice
+and operator responses against their schemas through a complete workflow. For
+the Java and PostgreSQL integration tests, see the [backend test guide](../README.md#backend-tests).

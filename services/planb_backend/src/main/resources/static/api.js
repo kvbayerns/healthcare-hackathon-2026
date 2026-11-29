@@ -1,4 +1,4 @@
-// Bridge between the dashboard and the Quarkus backend (contracts/mobile-api.md).
+// Bridge between the dashboard and the Spring Boot backend (contracts/mobile-api.md).
 // Sends campaigns to the practice app and folds real status reports and answers back into the dashboard.
 // Dashboard state and operational API share the page origin; no simulation runs offline.
 (() => {

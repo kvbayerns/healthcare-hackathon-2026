@@ -1,5 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Lokales Quarkus-Backend per HTTP (nur Debug-Build). -->
+    <!-- Lokales Spring-Boot-Backend per HTTP (nur Debug-Build). -->
     <application android:usesCleartextTraffic="true"/>
 </manifest>

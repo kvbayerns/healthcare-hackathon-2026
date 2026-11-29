@@ -100,7 +100,7 @@ Im Vertrag, aber ohne Oberfläche: `listKvbMessages`, `listAccounts`,
 - `ng new` mit Standalone-Komponenten, Router, SCSS, ohne SSR, strikte
   TypeScript-Optionen. Lint mit `angular-eslint` einschließlich
   `template/accessibility`.
-- Node-Version wie im Dockerfile (22) festschreiben.
+- Node-Version wie im Dockerfile (26) festschreiben.
 
 ### Schritt 2: In Spring MVC einbinden
 - Den Angular-Build in den Maven-Lifecycle integrieren und seine Ausgabe als

@@ -37,7 +37,7 @@ class ServerConfig extends ChangeNotifier {
 
   /// `10.39.0.135` → `http://10.39.0.135:8080/`.
   /// Ohne Schema wird `http://` ergänzt, ohne Port bei http `:8080`
-  /// (Quarkus-Standard). `''` = Demo, `null` = ungültig.
+  /// (Standard des lokalen Spring-Boot-Backends). `''` = Demo, `null` = ungültig.
   static String? normalize(String input, {bool requireHttps = requireHttpsTransport}) {
     var text = input.trim();
     if (text.isEmpty) return '';

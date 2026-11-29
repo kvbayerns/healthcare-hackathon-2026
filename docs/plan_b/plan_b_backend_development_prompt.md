@@ -1,6 +1,11 @@
 # MASTER BACKEND DEVELOPMENT PROMPT
 ## InstHealthCom – Plan B | KVB administration portal
 
+> Historical design prompt, not the current implementation guide. The active
+> backend is Spring Boot in `services/planb_backend/`, with the shared OpenAPI
+> contracts in `contracts/`. For current setup, see the [root README](../../README.md).
+> The stack and features proposed below are not evidence that they are implemented.
+
 ### 1. Role and objective
 Act as a senior backend engineer, software architect, database engineer and security specialist. Implement the backend and integration layer for InstHealthCom – Plan B, a regional outpatient healthcare availability and institutional communication platform for Kassenärztliche Vereinigung Bayerns (KVB).
 
@@ -14,7 +19,7 @@ Review the HTML, existing repository and mobile client, if available. Inventory 
 The HTML currently contains 35,000 fictional doctors, 25,000 fictional offices, an 8-hour freshness threshold, an illustrative flood survey, localStorage persistence, and demonstration-only geographic proposals. These are test fixtures and proposed defaults, not verified KVB data or production rules. Preserve a separate demo mode, with no live notifications or real personal data.
 
 ### 3. Architecture
-Prefer the team's agreed stack. If none is agreed, propose Node.js/TypeScript, PostgreSQL with PostGIS, versioned HTTPS REST APIs, OpenAPI, a durable database-backed notification queue, and FCM/APNs. Reuse approved KVB hosting, identity management and register interfaces. Do not introduce a dedicated mail server solely for two-way communication. Start with a modular monolith, not microservices. Assign one owner for shared TypeScript types and one for API contracts; require reviewed pull requests for cross-component changes.
+Use the existing Spring Boot and PostgreSQL stack and the shared OpenAPI contracts. Proposals such as PostGIS, a durable database-backed notification queue, and FCM/APNs require separate decisions and are not implemented by this prompt. Reuse approved KVB hosting, identity management and register interfaces. Do not introduce a dedicated mail server solely for two-way communication. Start with a modular monolith, not microservices. Assign ownership for API contracts and require reviewed pull requests for cross-component changes.
 
 Connect KVB web dashboard and doctor app to the same backend. The backend is authoritative for accepted reports, user roles, recipient groups, message interactions and computed statistics. Use polling initially or authenticated server-sent events if justified. Do not use browser localStorage as an operational database.
 

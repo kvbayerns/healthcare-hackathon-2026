@@ -29,7 +29,8 @@ Without a backend the app shows demo messages; a demo survey appears after 15 se
 
 ## 2. Connect it to the dashboard / backend
 
-Start the backend (Java 25 or newer, see the [root README](../../README.md)):
+Start the Spring Boot backend (Java 25 or newer; configure staff credentials as
+described in the [root README](../../README.md#3-configure-staff-access-and-start-the-backend)):
 
 ```bash
 ./scripts/run-dashboard.sh --share      # prints e.g. http://10.39.0.135:8080/
@@ -75,6 +76,24 @@ The server or its ingress must also be configured for HTTPS with a trusted
 certificate; this client flag does not enable TLS on the server. See the
 [Spring deployment and HTTPS instructions](../../docs/azure-container-apps-deployment.md#9-configure-ingress-and-health-probes).
 
+
+## 2a. Practice app in a browser
+
+From the repository root, build the Flutter web app and start or restart the
+Spring Boot backend:
+
+```bash
+./scripts/build-web-app.sh
+./scripts/run-dashboard.sh --share
+```
+
+The build script **replaces** `services/planb_backend/src/main/resources/static/app/`;
+preserve any files there that you need first. Open `http://localhost:8080/app/`
+on the backend machine or the printed network address followed by `/app/` on a
+phone, and use the practice credentials created in the root guide. The web app
+uses the same backend origin. The generated web build is ignored by Git; build
+it before packaging if the JAR or Docker image must serve it. Share local HTTP
+only on a trusted network; use HTTPS for production.
 
 ## 2b. Mock backend (no Java, data is saved, every request is logged)
 
@@ -206,6 +225,5 @@ flutter test integration_test/backend_flow_test.dart -d <device> \
 - Secure storage for the persisted login token (Keychain/Keystore); the current app uses shared preferences
 - Push notifications (today: polling every 5 s while the app is open)
 - Offline queue, map with the practice's own location
-- Optional web build (`scripts/build-web-app.sh`): **untested**, not part of the demo
 
 Keep real patient data, credentials and tokens out of this repository, logs and screenshots.
