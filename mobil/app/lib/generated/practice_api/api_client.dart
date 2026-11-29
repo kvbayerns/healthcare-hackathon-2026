@@ -193,6 +193,8 @@ class ApiClient {
           return Disruption.fromJson(value);
         case 'DisruptionKind':
           return DisruptionKindTypeTransformer().decode(value);
+        case 'ErrorResponse':
+          return ErrorResponse.fromJson(value);
         case 'LoginRequest':
           return LoginRequest.fromJson(value);
         case 'LoginResponse':

@@ -39,6 +39,7 @@ part 'model/auth_user.dart';
 part 'model/create_status_request.dart';
 part 'model/disruption.dart';
 part 'model/disruption_kind.dart';
+part 'model/error_response.dart';
 part 'model/login_request.dart';
 part 'model/login_response.dart';
 part 'model/message_type.dart';

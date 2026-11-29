@@ -1,6 +1,6 @@
 // "Send message / status request" composer. Recipients by distance around one or more centres (cities,
 // incidents, app practices), by region, or hand-picked practices; live preview of who is in range.
-// Replaces app.js compose()/newSurvey().
+// Installs the composer used by the dashboard and command palette.
 (() => {
 'use strict';
 const KINDS = [['request', 'Status request', 'Statusabfrage'], ['capacity', 'Capacity', 'Kapazität'], ['message', 'Information', 'Information'], ['survey', 'Survey', 'Umfrage']];

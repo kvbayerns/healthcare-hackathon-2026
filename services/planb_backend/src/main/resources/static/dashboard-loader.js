@@ -25,6 +25,7 @@
         document.body.appendChild(script);
       });
     }
+    document.getElementById('app').removeAttribute('inert');
   } catch (error) {
     console.error('Dashboard initialization failed', error);
     document.getElementById('fallback').hidden = false;
