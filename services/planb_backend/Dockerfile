@@ -1,4 +1,4 @@
-# Build from the repository root so the contracts and operator client are available.
+# Build from the repository root so the contracts and both operator clients are available.
 FROM node:26-bookworm AS node
 FROM maven:3.9.16-eclipse-temurin-25 AS build
 RUN apt-get update && apt-get install -y --no-install-recommends libatomic1 && rm -rf /var/lib/apt/lists/*
@@ -9,6 +9,7 @@ WORKDIR /workspace/services/planb_backend
 COPY services/planb_backend/pom.xml ./
 COPY services/planb_backend/src/main/ src/main/
 COPY services/operator-client/ ../operator-client/
+COPY services/operator-frontend/ ../operator-frontend/
 COPY contracts/ ../../contracts/
 
 RUN mvn -B package -Dmaven.test.skip=true

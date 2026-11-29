@@ -1,0 +1,72 @@
+@if (store.loading()) {
+  <main class="loading-screen"><p>{{ store.text('Loading dashboard…', 'Dashboard wird geladen…') }}</p></main>
+} @else if (store.loadError()) {
+  <main class="loading-screen" role="alert"><div class="card"><h1>{{ store.text('Dashboard unavailable', 'Dashboard nicht verfügbar') }}</h1><p>{{ store.loadError() }}</p><a href="/auth/staff">{{ store.text('Sign in', 'Anmelden') }}</a></div></main>
+} @else {
+  <div class="shell">
+    <aside class="sidebar" [attr.aria-label]="store.text('Navigation', 'Navigation')">
+      <div class="brand"><span class="brand-mark">KVB</span><span class="brand-product">Plan B</span></div>
+      <p class="brand-caption">{{ store.text('Regional Healthcare Availability', 'Regionale Versorgungslage') }}</p>
+      <nav>
+        @for (group of navGroups; track group.en) {
+          <p class="nav-label" aria-hidden="true">{{ store.text(group.en, group.de) }}</p>
+          <div class="nav-group">
+            @for (item of group.items; track item.page) {
+              <button type="button" class="nav-item" (click)="goto(item.page)" [class.active]="store.state()?.['page'] === item.page" [attr.aria-current]="store.state()?.['page'] === item.page ? 'page' : null"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="item.icon" /></svg>{{ store.text(item.en, item.de) }}</button>
+            }
+          </div>
+        }
+      </nav>
+      <div class="sidebar-foot">
+        @if (store.demo()) { <small>{{ store.text('Fictional demo · Not an official KVB system', 'Fiktive Demo · Kein offizielles KVB-System') }}</small> }
+        <a href="https://www.kvb.de" target="_blank" rel="noopener">kvb.de ↗</a>
+      </div>
+    </aside>
+    <div class="workspace">
+      <header class="topbar">
+        <h1 class="sr-only">Plan B · {{ store.text('Regional Healthcare Availability', 'Regionale Versorgungslage') }}</h1>
+        <button type="button" class="search" (click)="query.set(''); dialog.set('palette')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icons.search" /></svg><span>{{ store.text('Search or jump to…', 'Suchen oder springen…') }}</span> <kbd>Ctrl K</kbd></button>
+        <label class="region"><span class="sr-only">{{ store.text('Region', 'Region') }}</span><select (change)="setRegion($event)"><option value="all" [selected]="scope() === 'all'">{{ store.text('Bavaria (All Regions)', 'Bayern (Alle Regionen)') }}</option>@for (region of store.data()?.regions ?? []; track $index) { <option [value]="$index" [selected]="scope() === '' + $index">{{ store.text(region[0], region[1]) }}</option> }</select></label>
+        <span class="pill" [class.online]="store.online()" [class.offline]="!store.online()"><span class="dot" aria-hidden="true"></span>{{ store.online() ? store.text('Backend online', 'Backend online') : store.text('Backend offline', 'Backend offline') }} @if (store.queued()) { · {{ store.queued() }} {{ store.text('queued', 'wartend') }} }</span>
+        <span class="pill" [class.demo]="store.demo()" [class.production]="!store.demo()">{{ store.demo() ? store.text('DEMO · Not production', 'DEMO · Nicht produktiv') : store.text('PRODUCTION', 'PRODUKTION') }}</span>
+        <div class="segmented" role="group" [attr.aria-label]="store.text('Language', 'Sprache')"><button type="button" (click)="setLanguage('en')" [attr.aria-pressed]="store.state()?.lang === 'en'">EN</button><button type="button" (click)="setLanguage('de')" [attr.aria-pressed]="store.state()?.lang === 'de'">DE</button></div>
+        <button type="button" class="icon-button" (click)="notificationsOpen.set(!notificationsOpen())" [attr.aria-expanded]="notificationsOpen()" [title]="store.text('Notifications', 'Benachrichtigungen')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icons.bell" /></svg><span class="sr-only">{{ store.text('Notifications', 'Benachrichtigungen') }} @if (unread()) { ({{ unread() }}) }</span>@if (unread()) { <span class="badge" aria-hidden="true">{{ unread() }}</span> }</button>
+        <button type="button" class="icon-button" (click)="setTheme()" [title]="store.text('Theme', 'Darstellung')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="store.state()?.['theme'] === 'dark' ? icons.sun : icons.moon" /></svg><span class="sr-only">{{ store.text('Theme', 'Darstellung') }}</span></button>
+        <button type="button" class="icon-button" (click)="dialog.set('help')" [title]="store.text('Help', 'Hilfe')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icons.help" /></svg><span class="sr-only">{{ store.text('Help', 'Hilfe') }}</span></button>
+        <button type="button" class="avatar" (click)="dialog.set('account')" [title]="store.text('Account', 'Konto')"><span aria-hidden="true">KV</span><span class="sr-only">{{ store.text('Account', 'Konto') }}</span></button>
+      </header>
+      @if (!store.demo() && store.state()?.legacyDemo) { <p class="warning">{{ store.text('Earlier dashboard campaigns and queued messages have unverified provenance and are archived, not sent or shown as evidence.', 'Frühere Dashboard-Kampagnen und wartende Nachrichten haben ungeklärte Herkunft und sind archiviert; sie werden nicht gesendet oder als Belege angezeigt.') }}</p> }
+      <main id="content">
+        @switch (store.state()?.['page']) {
+          @case ('live') { @defer (on immediate) { <app-live-map /> } @placeholder { <p>{{ store.text('Loading map…', 'Karte wird geladen…') }}</p> } }
+          @case ('map') { <app-heatmap /> }
+          @case ('activity') { <app-activity /> }
+          @case ('messages') { <app-campaigns kind="messages" /> }
+          @case ('requests') { <app-campaigns kind="requests" /> }
+          @case ('add') { <app-new-campaign /> }
+          @case ('register') { <app-register /> }
+          @case ('reports') { <app-reports /> }
+          @case ('settings') { <app-settings /> }
+          @default { <app-overview /> }
+        }
+      </main>
+      <footer class="app-footer"><span class="pill" [class.demo]="store.demo()" [class.production]="!store.demo()">{{ store.demo() ? store.text('DEMO · Synthetic and app data', 'DEMO · Simulierte und App-Daten') : store.text('PRODUCTION', 'PRODUKTION') }}</span> <button type="button" (click)="switchMode()">{{ store.demo() ? store.text('Switch to production', 'Zur Produktion wechseln') : store.text('Switch to demo', 'Zur Demo wechseln') }}</button> @if (modeNotice()) { <span role="alert">{{ modeNotice() }}</span> }</footer>
+    </div>
+  </div>
+  @if (notificationsOpen()) { <aside class="notifications" role="dialog" [attr.aria-label]="store.text('Notifications', 'Benachrichtigungen')"><header><h2>{{ store.text('Notifications', 'Benachrichtigungen') }}</h2><button type="button" (click)="notificationsOpen.set(false)">{{ store.text('Close', 'Schließen') }}</button></header>
+    <div class="filters toolbar">@for (option of noticeFilters; track option.key) { <button type="button" (click)="noticeFilter.set(option.key)" [attr.aria-pressed]="noticeFilter() === option.key">{{ store.text(option.en, option.de) }}</button> }</div>
+    <div class="toolbar"><button type="button" (click)="store.poll()">{{ store.text('Refresh', 'Aktualisieren') }}</button> <button type="button" (click)="markAllRead()" [disabled]="!unread()">{{ store.text('Mark all read', 'Alle gelesen') }}</button></div>
+    <ol>@for (item of notices(); track item.key) { <li [class.unread]="!item.read"><div class="row"><strong>{{ item.name }}</strong> <time>{{ item.at }}</time></div><p>{{ item.text }}</p><div class="actions"><button type="button" (click)="reply(item)">{{ store.text('Reply', 'Antworten') }}</button> @if (store.officeForPractice(item.name)) { <button type="button" (click)="showOnMap(item)">{{ store.text('Show on map', 'Auf Karte zeigen') }}</button> } @if (!item.read) { <button type="button" (click)="markRead(item)">{{ store.text('Mark read', 'Gelesen') }}</button> }</div></li> } @empty { <li>{{ store.text('No notifications.', 'Keine Benachrichtigungen.') }}</li> }</ol>
+  </aside> }
+  @if (dialog(); as active) { <div class="modal-backdrop" (click)="dialog.set(null)"><section class="modal" role="dialog" aria-modal="true" (click)="$event.stopPropagation()" [attr.aria-label]="active === 'palette' ? store.text('Command palette', 'Befehlspalette') : active === 'help' ? store.text('Help', 'Hilfe') : store.text('Account', 'Konto')">
+    <header>
+      <h2>{{ active === 'palette' ? store.text('Search or jump to', 'Suchen oder springen') : active === 'help' ? store.text('About this dashboard', 'Über dieses Dashboard') : store.text('Account', 'Konto') }}</h2>
+      <button type="button" (click)="dialog.set(null)">{{ store.text('Close', 'Schließen') }}</button>
+    </header>
+    @if (active === 'palette') { <label>{{ store.text('Page', 'Seite') }} <input [value]="query()" (input)="query.set($any($event.target).value)" /></label><ul>@for (item of commands(); track item.page) { <li><button type="button" (click)="goto(item.page)">{{ store.text(item.en, item.de) }}</button></li> }</ul> }
+    @else if (active === 'help') { <p>{{ store.demo() ? store.text('Demo data includes simulated statuses and answers.', 'Demo-Daten enthalten simulierte Status und Antworten.') : store.text('Only backend reports and answers are shown.', 'Nur Backend-Meldungen und Antworten werden angezeigt.') }} {{ store.text('Connectivity does not verify delivery or practice availability.', 'Eine Verbindung belegt weder Zustellung noch Praxisverfügbarkeit.') }}</p> }
+    @else { <p>{{ store.text('Authentication is managed by the server.', 'Die Anmeldung wird vom Server verwaltet.') }}</p><button type="button" (click)="logout()">{{ store.text('Sign out', 'Abmelden') }}</button> }
+  </section></div> }
+  @if (store.composer()) { <app-composer /> }
+  @if (store.toast(); as message) { <div class="toast" role="status">{{ message }}</div> }
+}

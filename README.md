@@ -36,8 +36,8 @@ PostgreSQL and never loads demo data. Do not use real patient data or production
 
 ### 1. Install the prerequisites
 
-- Git, Java 25 or newer, Node.js 20 or newer, npm and curl. Maven is provided by
-  the repository's wrapper; Docker and a separate database are not needed.
+- Git, Java 25 or newer, Node.js 22.22.3–22.x, 24.15.0–24.x or 26+, npm and curl. Maven is
+  provided by the repository's wrapper; Docker and a separate database are not needed.
 - For the practice app: [Flutter](https://docs.flutter.dev/get-started/install)
   with Dart 3.13.7 or newer, plus Chrome, an emulator/simulator, or a connected
   phone. Run `flutter doctor` and follow its device-specific setup instructions.
@@ -98,9 +98,12 @@ and [practice app](mobil/app/README.md#2-connect-it-to-the-dashboard--backend) i
 
 ### 4. Open the dashboard
 
-Open <http://localhost:8080/> and sign in with `staffdemo` and the staff
-password from step 3. The [live map](http://localhost:8080/#live) is available too.
+Open <http://localhost:8080/operator/> and sign in with `staffdemo` and the staff
+password from step 3. Use **Crisis map** in the navigation to open the live map.
 If the dashboard cannot load, check the backend terminal for startup errors.
+The previous dashboard remains available at <http://localhost:8080/>. Both use
+the same saved dashboard state; avoid editing them concurrently to prevent one
+dashboard from overwriting the other's changes.
 
 ### 5. Create a practice account
 
@@ -184,20 +187,19 @@ should be included in the JAR or Docker image. See the
 - `401` on staff access: check the staff username/password and restart with the
   environment variables set. A practice login requires the separate account from
   step 5. A `403` on a staff write requires the `X-Requested-With` header.
-- Map is empty: check internet access to the map library and tiles.
+- Map is empty: check internet access to the map tiles; the practice list remains available.
 
 ## Two-minute demo
 
-1. **Live Crisis Map** → **+ New incident** → pick a type → click the practice that
-   reported the crisis (it becomes the purple starting point) → set the radius → **Activate**.
-2. **Can you work?** sends a status request to practices inside the area, plus a
-   1 km watch zone. Demo responses are simulated and clearly marked; actual
-   connected app replies remain separate.
-3. **Send message / status request** (Overview, or `⌘K`): choose a centre and a range in
-   km, see who is in range and how available they are, then send.
-4. **Reports & Statistics**: availability by region, most affected districts, specialties
-   and trend. Click a bar to filter, or open the district on the map.
-5. Toggle **dark mode** (moon icon), **3D terrain** and **DE/EN**.
+1. **Crisis map** → **New incident** → choose a type and select a practice or
+   enter coordinates → set the radius → **Activate incident**.
+2. **Status request** opens the composer for practices inside the area, optionally
+   including a 1 km watch zone. Demo responses are clearly marked; actual app
+   replies remain separate.
+3. **Create new** opens a campaign composer. Choose recipients by region,
+   distance or individual practice and review them before sending.
+4. **Reports & statistics** shows availability by region, district and specialty.
+5. Toggle **Theme**, **3D terrain** and **DE/EN**.
 
 
 ## API contract
@@ -226,6 +228,7 @@ archive/status-backend/       Historical Quarkus service for comparison
 contracts/                    Shared API contract (OpenAPI + decisions)
 docs/                         Challenge docs, handover spec, crisis-map concept
 services/operator-client/     Generated TypeScript client build and contract tests
+services/operator-frontend/   Angular operator dashboard and integration tests
 scripts/                      Local start, Flutter web build and data helpers
 testdata/synthetic/           Synthetic-only demo and test data
 infra/local/                  Local development infrastructure
@@ -242,8 +245,8 @@ its documentation is historical.
 
 ## Backend tests
 
-From the repository root, with Java 25+, Node.js 20+ and a running Docker-compatible
-container runtime:
+From the repository root, with Java 25+, Node.js 22.22.3–22.x, 24.15.0–24.x or 26+ and a
+running Docker-compatible container runtime:
 
 ```bash
 (cd services/planb_backend && ./mvnw verify)
@@ -256,6 +259,20 @@ isolated Testcontainers, including a packaged production-profile restart. It nee
 Docker even though the local H2 demo does not. The contract test starts the JAR
 produced by `verify` against an isolated in-memory demo database. The Node command
 matches the dashboard regression tests in CI.
+
+The Angular dashboard tests run separately against an isolated demo backend:
+
+```bash
+cd services/operator-frontend
+npm ci
+npm test
+npx playwright install chromium
+npx playwright test
+npm run build
+```
+
+Playwright packages and starts its own H2-backed demo server. Map tiles require
+network access; the incident and practice lists remain usable without them.
 
 ## Data, privacy and limits
 

@@ -1,0 +1,75 @@
+<header class="page-header"><div><h1>{{ store.text('Overview', 'Übersicht') }}</h1><p>{{ store.text('Current care situation, open tasks and practice availability', 'Aktuelle Versorgungslage, offene Aufgaben und Praxisverfügbarkeit') }}</p></div></header>
+@if (!store.data() || !store.state()) {
+  <p>{{ store.text('Dashboard data is not available.', 'Dashboard-Daten sind nicht verfügbar.') }}</p>
+} @else {
+  <div class="overview">
+    <div class="stack">
+      <section class="card">
+        <h2>{{ store.text('Incoming Messages & Tasks', 'Eingang & Aufgaben') }}</h2>
+        <button class="task" type="button" (click)="store.navigate('requests')"><span>{{ store.text('Responses to status request', 'Antworten zur Statusabfrage') }}</span><strong>{{ latestRequest()?.responses ?? 0 }}</strong></button>
+        <button class="task" type="button" (click)="store.navigate('messages')"><span>{{ store.text('Message campaigns', 'Meldungskampagnen') }}</span><strong>{{ store.state()?.messages?.length ?? 0 }}</strong></button>
+      </section>
+      <section class="card">
+        <h2>{{ store.text('Current Status Requests', 'Aktuelle Statusabfragen') }}</h2>
+        @if (latestRequest(); as request) {
+          <button class="task" type="button" (click)="store.navigate('requests')">{{ request.title }}</button>
+          <p>{{ request.responses }} / {{ request.targets }} ({{ percent(request.responses, request.targets) }}) {{ store.text('responses', 'Antworten') }}</p>
+        } @else {
+          <p>{{ store.text('No status request yet.', 'Noch keine Statusabfrage vorhanden.') }}</p>
+          <button type="button" (click)="store.navigate('requests')">{{ store.text('Status requests', 'Statusabfragen') }}</button>
+        }
+      </section>
+      <section class="card">
+        <h2>{{ store.text('Recent Reports', 'Letzte Meldungen') }}</h2>
+        <ul class="reports">
+          @for (row of recentReports(); track $index) {
+            <li><span><strong>{{ row.name }}</strong> · {{ statusLabel(row.status) }}</span><time>{{ row.time }}</time></li>
+          } @empty {
+            <li>{{ store.text('No recent reports in this region.', 'Keine neuen Meldungen in dieser Region.') }}</li>
+          }
+        </ul>
+        <button type="button" (click)="store.navigate('reports')">{{ store.text('Show all reports', 'Alle Meldungen anzeigen') }}</button>
+      </section>
+    </div>
+    <app-heatmap [embedded]="true" />
+    <div class="stack">
+      <div class="kpis">
+        <section class="card"><strong class="value">{{ doctorCount() }}</strong>{{ store.text('Registered Doctors', 'Registrierte Ärzte') }}</section>
+        <section class="card"><strong class="value">{{ counts().total }}</strong>{{ store.text('Doctor Practices', 'Arztpraxen') }}</section>
+      </div>
+      <section class="card">
+        <h2>{{ store.text('Practice Availability', 'Praxisverfügbarkeit') }}</h2>
+        @if (counts().total) {
+          <svg class="donut" viewBox="0 0 42 42" aria-hidden="true">
+            <circle cx="21" cy="21" r="15.9155" fill="none" stroke="#929ba7" stroke-width="6" />
+            <circle cx="21" cy="21" r="15.9155" fill="none" stroke="#24952b" stroke-width="6" pathLength="100" [attr.stroke-dasharray]="(100 * counts().available / counts().total) + ' 100'" transform="rotate(-90 21 21)" />
+            <circle cx="21" cy="21" r="15.9155" fill="none" stroke="#d29700" stroke-width="6" pathLength="100" [attr.stroke-dasharray]="(100 * counts().unavailable / counts().total) + ' 100'" [attr.stroke-dashoffset]="-100 * counts().available / counts().total" transform="rotate(-90 21 21)" />
+          </svg>
+          <dl class="availability">
+            <div><dt>{{ store.text('Available', 'Verfügbar') }}</dt><dd>{{ counts().available }} ({{ percent(counts().available, counts().total) }})</dd></div>
+            <div><dt>{{ store.text('Not available', 'Nicht verfügbar') }}</dt><dd>{{ counts().unavailable }} ({{ percent(counts().unavailable, counts().total) }})</dd></div>
+            <div><dt>{{ store.text('Unknown', 'Unbekannt') }}</dt><dd>{{ counts().unknown }} ({{ percent(counts().unknown, counts().total) }})</dd></div>
+          </dl>
+          <p class="note">{{ store.text('Without a fresh report, availability is unknown.', 'Ohne aktuelle Meldung ist die Verfügbarkeit unbekannt.') }}</p>
+        } @else {
+          <p>{{ store.text('No practices in this region.', 'Keine Praxen in dieser Region.') }}</p>
+        }
+      </section>
+      @if (store.demo() && history().length) {
+        <section class="card">
+          <h2>{{ store.text('Illustrative availability trend', 'Illustrativer Verfügbarkeitsverlauf') }}</h2>
+          <svg viewBox="0 0 300 130" role="img" [attr.aria-label]="store.text('Demo availability history', 'Demo-Verfügbarkeitsverlauf')"><line x1="20" x2="280" y1="110" y2="110" stroke="currentColor"/><polyline [attr.points]="historyPoints()" fill="none" stroke="#24952b" stroke-width="3"/></svg>
+          <p>{{ store.text('Demo history, oldest to newest:', 'Demo-Verlauf, ältester bis neuester Wert:') }}</p>
+          <ol class="history">@for (value of history(); track $index) { <li>{{ value }}%</li> }</ol>
+        </section>
+      }
+      <section class="card actions">
+        <button type="button" (click)="store.navigate('messages')">{{ store.text('Messages', 'Meldungen') }}</button>
+        <button type="button" (click)="store.navigate('requests')">{{ store.text('Status requests', 'Statusabfragen') }}</button>
+      </section>
+      @if (store.demo()) {
+        <p class="note">{{ store.text('DEMO · Names and simulated statuses are fictional; delivery is not confirmed.', 'DEMO · Namen und simulierte Status sind fiktiv; Zustellung ist nicht bestätigt.') }}</p>
+      }
+    </div>
+  </div>
+}

@@ -1,0 +1,8 @@
+:host { display: block; }
+.new-campaign { max-width: 60rem; }
+h1 { margin-bottom: .35rem; }
+.new-campaign > p { color: var(--subtle); }
+.campaign-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 1rem; margin-top: 1.25rem; }
+.campaign-actions button { display: grid; gap: .35rem; justify-items: start; min-height: 7rem; padding: 1.1rem 1.2rem; border-radius: var(--radius); text-align: left; font-size: 1rem; font-weight: 650; box-shadow: var(--shadow); }
+.campaign-actions button::before { content: ''; width: 2rem; height: 2rem; border-radius: 10px; background: linear-gradient(var(--link), var(--link)) center / .9rem 2px no-repeat, linear-gradient(var(--link), var(--link)) center / 2px .9rem no-repeat, var(--selected); }
+.campaign-actions button:hover:not(:disabled) { border-color: var(--teal-d); box-shadow: 0 10px 24px -16px #00254d66; }

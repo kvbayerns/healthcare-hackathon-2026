@@ -1,0 +1,23 @@
+<header class="page-header"><div><h1>{{ store.text('Practices & Doctors', 'Praxen & Ärzte') }}</h1><p>{{ store.demo() ? store.text('Fictional register; demo statuses and backend reports.', 'Fiktives Register; Demo-Status und Backend-Meldungen.') : store.text('Only backend reports are displayed.', 'Nur Backend-Meldungen werden angezeigt.') }}</p></div></header>
+<section class="card">
+  <div class="bar">
+    <div class="segmented" role="group" [attr.aria-label]="store.text('Register mode', 'Registeransicht')">
+      <button type="button" [attr.aria-pressed]="mode() === 'doctors'" (click)="setMode('doctors')">{{ store.text('Doctors', 'Ärzte') }}</button>
+      <button type="button" [attr.aria-pressed]="mode() === 'offices'" (click)="setMode('offices')">{{ store.text('Practices', 'Praxen') }}</button>
+    </div>
+    <form (submit)="search(searchInput.value); $event.preventDefault()">
+      <label class="sr-only" for="register-search">{{ store.text('Search', 'Suchen') }}</label>
+      <input id="register-search" #searchInput type="search" [value]="query()" [placeholder]="store.text('Search by name or practice', 'Nach Name oder Praxis suchen')">
+      <button type="submit">{{ store.text('Search', 'Suchen') }}</button>
+    </form>
+  </div>
+  <div class="table-scroll"><table>
+    <thead><tr><th scope="col">{{ store.text('Name', 'Name') }}</th><th scope="col">{{ store.text('Practice', 'Praxis') }}</th><th scope="col">{{ store.text('Status', 'Status') }}</th></tr></thead>
+    <tbody>@for (row of visibleRows(); track row.id) { <tr><td>{{ row.name }}</td><td>{{ row.office.name }}</td><td><span class="state" [class]="store.officeStatus(row.office)">{{ status(store.officeStatus(row.office)) }}</span></td></tr> } @empty { <tr><td colspan="3">{{ store.text('No results', 'Keine Ergebnisse') }}</td></tr> }</tbody>
+  </table></div>
+  <nav [attr.aria-label]="store.text('Register pages', 'Registerseiten')">
+    <button type="button" [disabled]="currentPage() === 0" (click)="page.set(currentPage() - 1)">{{ store.text('Previous', 'Zurück') }}</button>
+    <span aria-live="polite">{{ currentPage() + 1 }} / {{ maxPage() + 1 }}</span>
+    <button type="button" [disabled]="currentPage() === maxPage()" (click)="page.set(currentPage() + 1)">{{ store.text('Next', 'Weiter') }}</button>
+  </nav>
+</section>

@@ -7,12 +7,14 @@ on:
     paths:
       - services/planb_backend/**
       - services/operator-client/**
+      - services/operator-frontend/**
       - contracts/**
       - .github/workflows/status-backend-tests.yml
   pull_request:
     paths:
       - services/planb_backend/**
       - services/operator-client/**
+      - services/operator-frontend/**
       - contracts/**
       - .github/workflows/status-backend-tests.yml
 
@@ -60,3 +62,15 @@ jobs:
       - name: Run dashboard regression tests
         working-directory: services/planb_backend
         run: node --test src/test/js/dashboard.test.js src/test/js/dashboard-mode.test.js src/test/js/dashboard-operator.test.js
+
+      - name: Run Angular unit tests
+        working-directory: services/operator-frontend
+        run: npm test
+
+      - name: Install Chromium for integration tests
+        working-directory: services/operator-frontend
+        run: npx playwright install --with-deps chromium
+
+      - name: Run Angular integration tests
+        working-directory: services/operator-frontend
+        run: npx playwright test

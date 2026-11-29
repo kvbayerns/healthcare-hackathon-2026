@@ -1,0 +1,91 @@
+@if (!embedded()) {
+  <h1>{{ store.text('Map & Regions', 'Karte & Regionen') }}</h1>
+}
+<section class="map-card" aria-labelledby="map-heading">
+  <div class="heading">
+    <h2 id="map-heading">{{ store.text('Regional Situation – Bavaria', 'Regionale Lage – Bayern') }}</h2>
+    <div class="mode" [attr.aria-label]="store.text('Map display', 'Kartenansicht')">
+      <button type="button" [attr.aria-pressed]="!regionMode()" (click)="setMode('map')">{{ store.text('Map (Heat Map)', 'Karte (Heatmap)') }}</button>
+      <button type="button" [attr.aria-pressed]="regionMode()" (click)="setMode('regions')">{{ store.text('By Region', 'Nach Region') }}</button>
+    </div>
+  </div>
+  @if (!store.data()) {
+    <p>{{ store.text('Map data is not available.', 'Kartendaten sind nicht verfügbar.') }}</p>
+  } @else {
+    @if (!regionMode()) {
+      @if (mapData().cells.length) {
+        <div class="map-box">
+          <svg [attr.viewBox]="viewBox()" role="group" [attr.aria-label]="store.text('Bavaria district heat map', 'Bayern-Heatmap nach Landkreisen')">
+            @for (cell of mapData().cells; track cell.id) {
+              <path class="district" [class.selected]="selected()?.id === cell.id" [attr.d]="cell.path"
+                [attr.fill]="color(cell.counts)"
+                [attr.opacity]="isInScope(cell.group) ? 1 : .25"
+                role="button" tabindex="0" [attr.aria-pressed]="selected()?.id === cell.id"
+                [attr.aria-label]="cell.name + ', ' + regionName(cell.group) + ': ' + cell.counts.total + ' ' + store.text('practices', 'Praxen') + ', ' + percent(cell.counts.unavailable, cell.counts.total) + ' ' + store.text('not available', 'nicht verfügbar')"
+                (click)="selectCell(cell.id, $event)" (keydown.enter)="selectCell(cell.id, $event)" (keydown.space.prevent)="selectCell(cell.id, $event)">
+                <title>{{ cell.name }} · {{ percent(cell.counts.available, cell.counts.total) }} {{ store.text('available', 'verfügbar') }}</title>
+              </path>
+            }
+            @for (anchor of store.data()?.anchors ?? []; track $index; let i = $index) {
+              <g class="region-anchor" role="button" tabindex="0" [attr.aria-label]="regionName(i)"
+                [attr.aria-pressed]="isRegionSelected(i)" [attr.opacity]="isInScope(i) ? 1 : .45"
+                [attr.transform]="'translate(' + anchor[0] + ',' + anchor[1] + ')'"
+                (click)="selectRegion(i)" (keydown.enter)="selectRegion(i)" (keydown.space.prevent)="selectRegion(i)">
+                <circle r="5" /><text x="8" y="4">{{ regionName(i) }}</text>
+              </g>
+            }
+          </svg>
+          <div class="zoom">
+            <button type="button" (click)="changeZoom(.25)" [disabled]="zoom() >= 2.5" [attr.aria-label]="store.text('Zoom in', 'Vergrößern')">+</button>
+            <button type="button" (click)="changeZoom(-.25)" [disabled]="zoom() <= 1" [attr.aria-label]="store.text('Zoom out', 'Verkleinern')">−</button>
+          </div>
+        </div>
+      } @else {
+        <p>{{ store.text('No district boundaries are available.', 'Keine Landkreisgrenzen verfügbar.') }}</p>
+      }
+      <p class="legend">{{ store.text('Green: lower disruption · yellow to red: higher disruption · grey: mostly unknown or no data', 'Grün: geringere Störung · Gelb bis Rot: stärkere Störung · Grau: überwiegend unbekannt oder keine Daten') }}</p>
+    }
+    <div class="detail" aria-live="polite">
+      @if (selected(); as cell) {
+        <strong>{{ cell.name }} ({{ regionName(cell.group) }}) · {{ cell.counts.total }} {{ store.text('practices', 'Praxen') }}</strong><br>
+        {{ cell.counts.available }} {{ store.text('available', 'verfügbar') }} · {{ cell.counts.unavailable }} {{ store.text('not available', 'nicht verfügbar') }} · {{ cell.counts.unknown }} {{ store.text('unknown', 'unbekannt') }}
+      } @else {
+        {{ store.text('Select a district to inspect its data.', 'Wählen Sie einen Landkreis, um seine Daten anzusehen.') }}
+      }
+    </div>
+    <div class="table-wrap">
+      <table>
+        <caption>{{ store.text('Availability by region', 'Verfügbarkeit nach Region') }}</caption>
+        <thead><tr><th scope="col">{{ store.text('Region', 'Region') }}</th><th scope="col">{{ store.text('Practices', 'Praxen') }}</th><th scope="col">{{ store.text('Available', 'Verfügbar') }}</th><th scope="col">{{ store.text('Not available', 'Nicht verfügbar') }}</th><th scope="col">{{ store.text('Unknown', 'Unbekannt') }}</th></tr></thead>
+        <tbody>
+          @for (region of mapData().regions; track region.id) {
+            <tr><th scope="row"><button class="region-link" type="button" (click)="selectRegion(region.id)" [attr.aria-pressed]="isRegionSelected(region.id)">{{ store.text(region.name[0], region.name[1]) }}</button></th><td>{{ region.counts.total }}</td><td>{{ percent(region.counts.available, region.counts.total) }}</td><td>{{ percent(region.counts.unavailable, region.counts.total) }}</td><td>{{ percent(region.counts.unknown, region.counts.total) }}</td></tr>
+          } @empty {
+            <tr><td colspan="5">{{ store.text('No regions available.', 'Keine Regionen verfügbar.') }}</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <button type="button" (click)="selectRegion('all')">{{ store.text('Show all Bavaria', 'Ganz Bayern anzeigen') }}</button>
+    <details>
+      <summary>{{ store.text('District details', 'Landkreise im Detail') }}</summary>
+      <div class="table-wrap">
+        <table>
+          <caption>{{ store.text('Availability by district', 'Verfügbarkeit nach Landkreis') }}</caption>
+          <thead><tr><th scope="col">{{ store.text('District', 'Landkreis') }}</th><th scope="col">{{ store.text('Region', 'Region') }}</th><th scope="col">{{ store.text('Practices', 'Praxen') }}</th><th scope="col">{{ store.text('Available', 'Verfügbar') }}</th><th scope="col">{{ store.text('Not available', 'Nicht verfügbar') }}</th><th scope="col">{{ store.text('Unknown', 'Unbekannt') }}</th></tr></thead>
+          <tbody>
+            @for (cell of mapData().cells; track cell.id) {
+              <tr><th scope="row"><button class="region-link" type="button" (click)="selectCell(cell.id, $event)" [attr.aria-pressed]="selected()?.id === cell.id">{{ cell.name }}</button></th><td>{{ regionName(cell.group) }}</td><td>{{ cell.counts.total }}</td><td>{{ cell.counts.available }}</td><td>{{ cell.counts.unavailable }}</td><td>{{ cell.counts.unknown }}</td></tr>
+            } @empty {
+              <tr><td colspan="6">{{ store.text('No districts available.', 'Keine Landkreise verfügbar.') }}</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </details>
+    @if (store.demo()) {
+      <p class="note">{{ store.text('Districts and locations are real; demo names and statuses are fictional unless reported by the backend.', 'Landkreise und Standorte sind echt; Demo-Namen und -Status sind fiktiv, sofern nicht vom Backend gemeldet.') }}</p>
+    }
+    <p class="note">{{ store.text('Practice locations © OpenStreetMap contributors (ODbL); district boundaries: deutschlandGeoJSON (Unlicense).', 'Praxisstandorte © OpenStreetMap-Mitwirkende (ODbL); Landkreisgrenzen: deutschlandGeoJSON (Unlicense).') }}</p>
+  }
+</section>

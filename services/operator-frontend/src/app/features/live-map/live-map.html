@@ -1,0 +1,148 @@
+<section class="live-map" [attr.aria-label]="store.text('Crisis map', 'Lagekarte')">
+  <header class="page-heading">
+    <div><h1>{{ store.text('Crisis map', 'Lagekarte') }}</h1><p>{{ store.text('Practice availability and incidents', 'Praxisverfügbarkeit und Störungslagen') }}</p></div>
+    <button type="button" class="primary" (click)="startDraft()">+ {{ store.text('New incident', 'Neue Lage') }}</button>
+  </header>
+
+  <div class="layout">
+    <aside class="panel controls" [attr.aria-label]="store.text('Map controls', 'Kartensteuerung')">
+      <h2>{{ store.text('Layers', 'Ebenen') }}</h2>
+      <div class="toggles">
+        <button type="button" [attr.aria-pressed]="layers().points" (click)="toggleLayer('points')">{{ store.text('Practices', 'Praxen') }}</button>
+        <button type="button" [attr.aria-pressed]="layers().heat" (click)="toggleLayer('heat')">{{ store.text('Outage heatmap', 'Ausfall-Heatmap') }}</button>
+        <button type="button" [attr.aria-pressed]="layers().regions" (click)="toggleLayer('regions')">{{ store.text('Regions', 'Regionen') }}</button>
+      </div>
+      <button type="button" [disabled]="!mapLoaded()" [attr.aria-pressed]="terrain()" (click)="toggleTerrain()">{{ store.text('3D terrain', '3D-Gelände') }}</button>
+      <h2>{{ store.text('Status', 'Status') }}</h2>
+      <div class="toggles">
+        @for (status of statusList; track status) {
+          <button type="button" [attr.aria-pressed]="statuses()[status]" (click)="toggleStatus(status)"><span class="dot" [class]="status"></span>{{ statusLabel(status) }}</button>
+        }
+      </div>
+      <label>{{ store.text('Specialty', 'Fachgruppe') }}
+        <select [value]="specialty()" (change)="setSpecialty($event)">
+          <option value="all">{{ store.text('All specialties', 'Alle Fachgruppen') }}</option>
+          @for (specialty of store.data()?.specialties ?? []; track $index) { <option [value]="$index">{{ store.text(specialty[0], specialty[1]) }}</option> }
+        </select>
+      </label>
+      <label>{{ store.text('Fly to city', 'Zu Stadt springen') }}
+        <select (change)="goCity($event)">
+          <option value="">{{ store.text('Choose a city', 'Stadt wählen') }}</option>
+          @for (city of store.data()?.cities ?? []; track $index) { <option [value]="$index">{{ city[0] }}</option> }
+        </select>
+      </label>
+      <button type="button" (click)="home()">{{ store.text('Reset view to Bavaria', 'Ansicht Bayern') }}</button>
+      <p class="hint">{{ store.text('Grey means unknown, not necessarily closed. Heatmap shows unavailable practices.', 'Grau bedeutet unbekannt, nicht unbedingt geschlossen. Die Heatmap zeigt nicht verfügbare Praxen.') }}</p>
+    </aside>
+
+    <div class="map-column">
+      @if (mapError()) {
+        <p class="warning" role="alert">{{ store.text('Map tiles or map style could not be loaded. Check your network connection; the practice list remains available.', 'Kartenkacheln oder Kartenstil konnten nicht geladen werden. Netzwerkverbindung prüfen; die Praxisliste bleibt verfügbar.') }}</p>
+      }
+      <div #map class="map" role="region" [attr.aria-label]="store.text('Interactive map of practices and incidents. Use the practice and incident lists for an accessible alternative.', 'Interaktive Karte der Praxen und Lagen. Praxis- und Lagenlisten sind eine barrierefreie Alternative.')"></div>
+      @if (draft()) { <p class="hint">{{ store.text('Click a practice or a location on the map, or enter coordinates below.', 'Klicken Sie auf eine Praxis oder einen Ort auf der Karte, oder geben Sie unten Koordinaten ein.') }}</p> }
+      <section class="panel disruptions" [attr.aria-label]="store.text('App disruption reports', 'Störungsmeldungen aus der App')">
+        <h2>{{ store.text('App disruption reports', 'Störungsmeldungen aus der App') }}</h2>
+        <ul class="list">
+          @for (disruption of store.disruptions(); track disruption.id) {
+            <li><strong>{{ disruption.practiceName }}</strong> · {{ typeLabel(disruption.kind) }}
+              @if (disruption.note) { <p>{{ disruption.note }}</p> }
+              <time>{{ disruption.reportedAt }}</time>
+              @if (store.officeForPractice(disruption.practiceName)) { <button type="button" (click)="fromDisruption(disruption)">{{ store.text('Create incident from report', 'Lage aus Meldung anlegen') }}</button> }
+              <button type="button" [disabled]="closingDisruption() !== null" (click)="closeDisruption(disruption)">{{ store.text('Close disruption (KVB)', 'Störung schließen (KVB)') }}</button>
+            </li>
+          } @empty { <li>{{ store.text('No open disruptions.', 'Keine offenen Störungen.') }}</li> }
+        </ul>
+      </section>
+      <section class="panel practice-list" [attr.aria-label]="store.text('Practice list', 'Praxisliste')">
+        <h2>{{ store.text('Practice list', 'Praxisliste') }}</h2>
+        <p>{{ store.text('Select a practice to inspect it or to set the incident location.', 'Wählen Sie eine Praxis für Details oder als Ausgangspunkt der Lage.') }}</p>
+        <label>{{ store.text('Search practice', 'Praxis suchen') }}<input type="search" [value]="search()" (input)="setSearch($event)"></label>
+        <p class="hint">{{ matchingOffices().length }} {{ store.text('matching practices', 'passende Praxen') }}</p>
+        <ul class="list">
+          @for (office of listOffices(); track office.id) {
+            <li><button type="button" class="list-button" (click)="selectOffice(office)"><span>{{ store.practiceNameFor(office) }}</span><span class="status-text"><span class="dot" [class]="store.officeStatus(office)"></span>{{ statusLabel(store.officeStatus(office)) }}</span></button></li>
+          } @empty { <li>{{ store.text('No practices match the filters.', 'Keine Praxen entsprechen den Filtern.') }}</li> }
+        </ul>
+        <div class="pagination">
+          <button type="button" [disabled]="listPage() === 0" (click)="listPage.set(listPage() - 1)">{{ store.text('Previous', 'Zurück') }}</button>
+          <span>{{ listPage() + 1 }} / {{ totalPages() }}</span>
+          <button type="button" [disabled]="listPage() + 1 >= totalPages()" (click)="listPage.set(listPage() + 1)">{{ store.text('Next', 'Weiter') }}</button>
+        </div>
+      </section>
+    </div>
+
+    <aside class="panel detail" [attr.aria-label]="store.text('Situation details', 'Lagendetails')">
+      @if (draft(); as current) {
+        <div class="section-heading"><h2>{{ store.text('New incident', 'Neue Lage') }}</h2><button type="button" (click)="draft.set(null)">{{ store.text('Cancel', 'Abbrechen') }}</button></div>
+        <label>{{ store.text('Type', 'Art') }}
+          <select [value]="current.type" (change)="setDraftField('type', $event)">
+            @for (type of types; track type[0]) { <option [value]="type[0]">{{ store.text(type[1][1], type[1][2]) }}</option> }
+          </select>
+        </label>
+        <label>{{ store.text('Name', 'Name') }}<input type="text" maxlength="80" required [value]="current.name" (input)="setDraftField('name', $event)" [placeholder]="store.text('e.g. Flood – Passau', 'z. B. Hochwasser – Passau')"></label>
+        <label>{{ store.text('Radius', 'Radius') }}: {{ current.r }} km<input type="range" min="0.5" max="50" step="0.5" [value]="current.r" (input)="setDraftField('r', $event)"></label>
+        <p class="hint">{{ store.text('The dashed ring is the watch zone, extending 1 km beyond the radius.', 'Der gestrichelte Ring markiert die Beobachtungszone, 1 km über den Radius hinaus.') }}</p>
+        <div class="coordinates">
+          <label>{{ store.text('Latitude', 'Breitengrad') }}<input type="number" min="-90" max="90" step="any" [value]="current.lat ?? ''" (input)="setDraftField('lat', $event)"></label>
+          <label>{{ store.text('Longitude', 'Längengrad') }}<input type="number" min="-180" max="180" step="any" [value]="current.lon ?? ''" (input)="setDraftField('lon', $event)"></label>
+        </div>
+        @if (current.reporter; as reporter) {
+          <div class="reporter"><b>{{ store.text('Reported by', 'Gemeldet von') }}: {{ reporter.name }}</b><label>{{ store.text('Reported at', 'Gemeldet um') }}<input type="datetime-local" [value]="reporter.time" (input)="setReporterTime($event)"></label></div>
+        }
+        @if (area(); as zone) {
+          <p>{{ zone.inside.length }} {{ store.text('practices inside', 'Praxen im Gebiet') }} · {{ areaDoctors() }} {{ store.text('doctors', 'Ärzte') }} · {{ zone.watch.length }} {{ store.text('in watch zone', 'in der Beobachtungszone') }}</p>
+        }
+        <button type="button" class="primary wide" [disabled]="current.lon === null || current.lat === null || !current.name.trim()" (click)="createIncident()">{{ store.text('Activate incident', 'Lage aktivieren') }}</button>
+      } @else if (selectedIncident(); as incident) {
+        <div class="section-heading"><h2>{{ incident.name }}</h2><button type="button" (click)="selectedIncidentId.set(null)">{{ store.text('Back', 'Zurück') }}</button></div>
+        <p><b>{{ typeLabel(incident.type) }}</b> · {{ incident.r }} km · {{ incident.active ? store.text('Active', 'Aktiv') : store.text('Resolved', 'Beendet') }}</p>
+        @if (incident.reporter; as reporter) { <p>{{ store.text('Reported by', 'Gemeldet von') }}: {{ reporter.name }} · {{ reporter.time }}</p> }
+        @if (area(); as zone) {
+          <h3>{{ store.text('Affected area', 'Betroffenes Gebiet') }}</h3>
+          <p><b>{{ zone.inside.length }}</b> {{ store.text('practices inside', 'Praxen im Gebiet') }} · <b>{{ areaDoctors() }}</b> {{ store.text('doctors', 'Ärzte') }}</p>
+          <p>{{ areaCounts().available }} {{ statusLabel('available') }} · {{ areaCounts().unavailable }} {{ statusLabel('unavailable') }} · {{ areaCounts().unknown }} {{ statusLabel('unknown') }}</p>
+          <p>{{ zone.watch.length }} {{ store.text('practices in the 1 km watch zone', 'Praxen in der 1 km Beobachtungszone') }}</p>
+          <p class="hint">{{ store.text('Inside the area does not mean closed; a status request can confirm availability.', 'Im Gebiet heißt nicht geschlossen; eine Statusabfrage kann die Verfügbarkeit bestätigen.') }}</p>
+          @if (incident.active) {
+            <label class="check"><input type="checkbox" [checked]="watch()" (change)="watch.set(!watch())">{{ store.text('Include watch zone', 'Beobachtungszone einbeziehen') }} ({{ zone.watch.length }})</label>
+            <h3>{{ store.text('Contact practices', 'Praxen kontaktieren') }}</h3>
+            <div class="actions">
+              <button type="button" (click)="compose('request', incident)">{{ store.text('Status request', 'Statusabfrage') }}</button>
+              <button type="button" (click)="compose('capacity', incident)">{{ store.text('Capacity request', 'Kapazitätsabfrage') }}</button>
+              <button type="button" (click)="compose('message', incident)">{{ store.text('Information', 'Information') }}</button>
+              <button type="button" (click)="compose('survey', incident)">{{ store.text('Survey', 'Umfrage') }}</button>
+            </div>
+            <p class="hint">{{ store.text('The composer lets you review recipients before sending. Delivery is not confirmed.', 'Im Editor können Sie Empfänger vor dem Senden prüfen. Die Zustellung ist nicht bestätigt.') }}</p>
+          }
+        }
+        @if (incident.active) {
+          @if (store.demo()) { <button type="button" (click)="simulateImpact(incident)">{{ store.text('Simulate impact (demo)', 'Auswirkung simulieren (Demo)') }}</button> }
+          <button type="button" (click)="resolveIncident(incident)">{{ store.text('Resolve incident', 'Lage beenden') }}</button>
+        }
+      } @else if (selectedOffice(); as office) {
+        <div class="section-heading"><h2>{{ store.practiceNameFor(office) }}</h2><button type="button" (click)="selectedOfficeId.set(null)">{{ store.text('Back', 'Zurück') }}</button></div>
+        <p><span class="dot" [class]="store.officeStatus(office)"></span>{{ statusLabel(store.officeStatus(office)) }}</p>
+        <p>{{ store.data()?.cells?.[office.cell]?.name }} · {{ office.latitude }}, {{ office.longitude }}</p>
+        @if (selectedDoctors().length) {
+          <h3>{{ store.text('Doctors', 'Ärzte') }}</h3>
+          <ul>@for (doctor of selectedDoctors(); track doctor.id) { <li>{{ doctor.first }} {{ doctor.last }} · {{ store.text(store.data()?.specialties?.[doctor.specialty]?.[0] ?? '', store.data()?.specialties?.[doctor.specialty]?.[1] ?? '') }}</li> }</ul>
+        }
+        <button type="button" class="primary" (click)="askOffice(office)">{{ store.text('Ask: can you work?', 'Fragen: arbeitsfähig?') }}</button>
+      } @else {
+        <h2>{{ store.text('Situation', 'Lage') }}</h2>
+        <p>{{ totals().available }} {{ statusLabel('available') }} · {{ totals().unavailable }} {{ statusLabel('unavailable') }} · {{ totals().unknown }} {{ statusLabel('unknown') }}</p>
+        <h3>{{ store.text('Active incidents', 'Aktive Lagen') }} ({{ activeIncidents().length }})</h3>
+        <ul class="list">
+          @for (incident of activeIncidents(); track incident.id) {
+            <li><button type="button" class="list-button" (click)="selectIncident(incident.id)"><span><b>{{ incident.name }}</b><br>{{ typeLabel(incident.type) }}</span><span>{{ incident.r }} km</span></button></li>
+          } @empty { <li>{{ store.text('No active incidents.', 'Keine aktiven Lagen.') }}</li> }
+        </ul>
+        @if (incidents().length > activeIncidents().length) {
+          <h3>{{ store.text('Resolved incidents', 'Beendete Lagen') }}</h3>
+          <ul class="list">@for (incident of incidents(); track incident.id) { @if (!incident.active) { <li><button type="button" class="list-button" (click)="selectIncident(incident.id)">{{ incident.name }}</button></li> } }</ul>
+        }
+      }
+    </aside>
+  </div>
+</section>

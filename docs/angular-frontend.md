@@ -1,6 +1,6 @@
 # Angular-Frontend für das Operator-Dashboard
 
-Status: Entscheidungsvorlage und Umsetzungsplan. Nichts davon ist umgesetzt.
+Status: Das Angular-Grundprojekt ist angelegt; die Dashboard-Migration ist noch offen.
 
 Gegenstand ist ausschließlich das Operator-Dashboard (KVB), das heute unter `/`
 direkt von Spring MVC ausgeliefert wird. Der Vertrag
@@ -41,9 +41,12 @@ und Prüfwerkzeuge. Karte, Diagramme und Live-Updates brauchen eigene Konzepte
 
 ## 3. Funktionsumfang, der erhalten bleiben muss
 
-Seiten (Navigation in `v2/v2.js`): Übersicht, Live-Krisenkarte, Karte (Heatmap),
-Praxis-Aktivität, Meldungen (Info und Umfragen), Statusabfragen, Neu anlegen,
+Seiten: Übersicht, Live-Krisenkarte, Karte (Heatmap), Praxis-Aktivität,
+Meldungen (Info und Umfragen), Statusabfragen, Neu anlegen (Kampagnen),
 Praxen und Ärzte (Suche, Paginierung), Berichte und Statistik, Einstellungen.
+
+„Neu anlegen“ erstellt ausschließlich Kampagnen. Praxen und Ärzte werden direkt
+in der Datenbank gepflegt und im Operatorfrontend weder angelegt noch gelöscht.
 
 Querschnitt:
 - Region-Filter, Fachgruppen-Filter, Empfängervorschau, Senden von Meldung,
@@ -96,11 +99,9 @@ Im Vertrag, aber ohne Oberfläche: `listKvbMessages`, `listAccounts`,
   `services/operator-client/test/contracts.test.mjs`.
 
 ### Schritt 1: Angular-Projekt anlegen
-- Geeigneten Projektpfad im Repository festlegen; das Angular-Projekt existiert noch nicht.
-- `ng new` mit Standalone-Komponenten, Router, SCSS, ohne SSR, strikte
-  TypeScript-Optionen. Lint mit `angular-eslint` einschließlich
-  `template/accessibility`.
-- Node-Version wie im Dockerfile (26) festschreiben.
+- Angular-Projekt unter `services/operator-frontend` mit Standalone-Komponenten,
+  Router, SCSS und strikter TypeScript- und Template-Prüfung; ohne SSR.
+- `angular-eslint` mit Accessibility-Regeln und Node.js 26 sind konfiguriert.
 
 ### Schritt 2: In Spring MVC einbinden
 - Den Angular-Build in den Maven-Lifecycle integrieren und seine Ausgabe als

@@ -1,6 +1,13 @@
 {
   "version": 2,
   "skills": {
+    "angular-developer": {
+      "source": "angular/angular",
+      "commit": "63fa515ec74cb3690c2c48587d627c0c3120d0f0",
+      "sourceType": "github",
+      "skillPath": "skills/dev-skills/angular-developer/SKILL.md",
+      "computedHash": "05d5488f770874f6f12e6d365611a6eae449f29481a52cd8a89929e448426c54"
+    },
     "archify": {
       "source": "tt-a1i/archify",
       "commit": "d6b0f71f25a3337ed2fcd09c973cacf67be7baba",

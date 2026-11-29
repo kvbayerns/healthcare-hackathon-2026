@@ -26,10 +26,15 @@
         <resources>
             <resource><directory>src/main/resources</directory></resource>
             <resource><directory>${project.build.directory}/generated-contracts</directory><targetPath>contracts</targetPath><includes><include>server.json</include></includes></resource>
+            <resource><directory>${project.build.directory}/generated-operator-frontend/browser</directory><targetPath>static/operator</targetPath></resource>
         </resources>
         <plugins>
             <plugin><groupId>org.springframework.boot</groupId><artifactId>spring-boot-maven-plugin</artifactId></plugin>
             <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-failsafe-plugin</artifactId><executions><execution><goals><goal>integration-test</goal><goal>verify</goal></goals></execution></executions></plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId><artifactId>maven-clean-plugin</artifactId>
+                <executions><execution><id>clean-packaged-operator-frontend</id><phase>generate-resources</phase><goals><goal>clean</goal></goals><configuration><excludeDefaultDirectories>true</excludeDefaultDirectories><filesets><fileset><directory>${project.build.outputDirectory}/static/operator</directory></fileset></filesets></configuration></execution></executions>
+            </plugin>
             <plugin>
                 <groupId>org.openapitools</groupId><artifactId>openapi-generator-maven-plugin</artifactId><version>7.28.0</version>
                 <executions><execution><id>server-api</id><phase>generate-sources</phase><goals><goal>generate</goal></goals>
@@ -51,8 +56,10 @@
                 <groupId>org.codehaus.mojo</groupId><artifactId>exec-maven-plugin</artifactId><version>3.7.0</version>
                 <executions>
                     <execution><id>install-operator-build</id><phase>initialize</phase><goals><goal>exec</goal></goals><configuration><workingDirectory>${project.basedir}/../operator-client</workingDirectory><executable>npm</executable><arguments><argument>ci</argument><argument>--no-audit</argument><argument>--no-fund</argument></arguments></configuration></execution>
+                    <execution><id>install-operator-frontend</id><phase>initialize</phase><goals><goal>exec</goal></goals><configuration><workingDirectory>${project.basedir}/../operator-frontend</workingDirectory><executable>npm</executable><arguments><argument>ci</argument><argument>--no-audit</argument><argument>--no-fund</argument></arguments></configuration></execution>
                     <execution><id>merge-public-contracts</id><phase>initialize</phase><goals><goal>exec</goal></goals><configuration><workingDirectory>${project.basedir}/../operator-client</workingDirectory><executable>node</executable><arguments><argument>merge-server-contracts.mjs</argument><argument>${project.build.directory}/generated-contracts/server.json</argument></arguments></configuration></execution>
                     <execution><id>build-operator-client</id><phase>generate-resources</phase><goals><goal>exec</goal></goals><configuration><workingDirectory>${project.basedir}/../operator-client</workingDirectory><executable>npm</executable><arguments><argument>run</argument><argument>build</argument></arguments><environmentVariables><OPENAPI_GENERATOR_JAR>${project.build.directory}/tools/openapi-generator-cli.jar</OPENAPI_GENERATOR_JAR><OPERATOR_CLIENT_OUTPUT>${project.build.outputDirectory}/static/operator-client.js</OPERATOR_CLIENT_OUTPUT></environmentVariables></configuration></execution>
+                    <execution><id>build-operator-frontend</id><phase>generate-resources</phase><goals><goal>exec</goal></goals><configuration><workingDirectory>${project.basedir}/../operator-frontend</workingDirectory><executable>npm</executable><arguments><argument>run</argument><argument>build</argument><argument>--</argument><argument>--base-href</argument><argument>/operator/</argument><argument>--output-path</argument><argument>${project.build.directory}/generated-operator-frontend</argument></arguments></configuration></execution>
                 </executions>
             </plugin>
         </plugins>

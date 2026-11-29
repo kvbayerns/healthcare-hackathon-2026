@@ -1,0 +1,10 @@
+<h1>{{ store.text('Settings', 'Einstellungen') }}</h1>
+<form (submit)="save(); $event.preventDefault()" novalidate>
+  <label for="threshold">{{ store.text('Unknown after (hours)', 'Unbekannt nach (Stunden)') }}</label>
+  <input id="threshold" type="number" [formField]="settingsForm.threshold" aria-describedby="threshold-help threshold-error">
+  <p id="threshold-help">{{ store.text('No fresh report means Unknown; a missing reply never means Not Available.', 'Keine aktuelle Meldung bedeutet Unbekannt; eine fehlende Antwort bedeutet niemals Nicht verfügbar.') }}</p>
+  @if (settingsForm.threshold().touched() && settingsForm.threshold().invalid()) {
+    <p id="threshold-error" role="alert">{{ store.text('Enter a whole number between 1 and 168.', 'Bitte eine ganze Zahl zwischen 1 und 168 eingeben.') }}</p>
+  }
+  <button type="submit">{{ store.text('Save settings', 'Einstellungen speichern') }}</button>
+</form>
