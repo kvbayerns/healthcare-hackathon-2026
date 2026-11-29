@@ -1,4 +1,4 @@
-// Praxis app v2: the team app's screens (newapp/CrisisConnect-App-Rebuild.md) as a web app.
+// Praxis app v2: the team app's screens (docs/archive/mobile-snapshot/rebuild.md) as a web app.
 // Backend (unchanged): /auth/login|me|logout, /api/practice/messages (+answers), /api/practice/disruptions (+resolve).
 'use strict';
 const KEY = 'ccp2-v1';

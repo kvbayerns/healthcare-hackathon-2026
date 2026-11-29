@@ -1,0 +1,15 @@
+# Build context contains only the contracts and service sources needed by Docker.
+**
+!contracts/
+!contracts/**
+!services/
+!services/operator-client/
+!services/operator-client/**
+!services/status-backend/
+!services/status-backend/Dockerfile
+!services/status-backend/pom.xml
+!services/status-backend/src/
+!services/status-backend/src/**
+**/node_modules/
+**/target/
+**/.env

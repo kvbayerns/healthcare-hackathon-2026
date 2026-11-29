@@ -1,9 +1,7 @@
 // "Practice activity": which app practices are reachable, offline periods, missing replies, and a timeline per practice.
-// Data: GET /api/kvb/activity and /api/kvb/activity/{username}/timeline (contracts/openapi.yaml, tag activity).
+// Data: generated operator activity and timeline operations.
 (() => {
 const A = { rows: null, error: '', filter: 'all', open: null, timeline: null, busy: false };
-const base = () => window.CCAPI?.backend() || '';
-const get = p => fetch(base() + p, { headers: { Accept: 'application/json' } }).then(r => r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`)));
 const dur = s => { if (s == null) return '–'; s = Math.max(0, Math.round(s)); const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
   return d ? `${d} d ${h} h` : h ? `${h} h ${m} min` : m ? `${m} min` : `${s} s`; };
 const when = iso => iso ? new Date(iso).toLocaleString(state.lang === 'de' ? 'de-DE' : 'en-GB', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : T('never', 'nie');
@@ -21,7 +19,7 @@ const TYPE = { account: ['user', '#6b7a90'], login: ['check', '#1f9d55'], logout
 
 async function load() {
   if (A.busy) return; A.busy = true;
-  try { A.rows = await get('/api/kvb/activity'); A.error = ''; if (A.open) A.timeline = await get(`/api/kvb/activity/${encodeURIComponent(A.open)}/timeline`); }
+  try { A.rows = await window.OperatorClient.listPracticeActivity(); A.error = ''; if (A.open) A.timeline = await window.OperatorClient.getPracticeTimeline(A.open); }
   catch (e) { A.error = e.message; }
   finally { A.busy = false; if (state.page === 'activity' && !$('modal').open) render(); }
 }

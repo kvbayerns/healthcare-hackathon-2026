@@ -82,54 +82,65 @@ const typeName = k => T(TYPES[k][1], TYPES[k][2]);
 const nearestCity = (lon, lat) => CITIES.reduce((b, c) => km([lon, lat], [c[1], c[2]]) < km([lon, lat], [b[1], b[2]]) ? c : b)[0];
 
 // ---------- Campaigns (reuse the mockup's requests / surveys / messages so all pages stay in sync) ----------
-const streams = {}, seen = {};
+const streams = new Map();
 function campaign(kind, inc, offices, extra = {}) {
-  const ids = offices.flatMap(o => doctorsOf(o.id).map(d => d.id));
-  if (!ids.length) { notify(T('No doctors in this area.', 'Keine Ärzte in diesem Gebiet.')); return; }
-  const id = Date.now(), place = inc ? inc.name : extra.place, base = { id, scope: 'all', specialty: 'all', targets: ids, incident: inc && inc.id, place };
+  const ids = [...new Set([...offices.map(o => o.id), ...(extra.extraNames || []).map(name => `name:${name}`)])];
+  if (!offices.length && !extra.extraNames?.length) { notify(T('No practices selected.', 'Keine Praxen ausgewählt.')); return; }
+  const id = Date.now(), place = inc ? inc.name : extra.place, base = { id, source: 'backend', ...(demoMode() ? { demoStream: true } : {}), scope: 'all', specialty: 'all', targets: ids, incident: inc && inc.id, place };
   let rec;
   if (kind === 'request') state.requests.push(rec = { ...base, title: extra.title || `${place}: ${T('Can you work?', 'Können Sie arbeiten?')}`, body: extra.body || T('Is your practice able to operate right now?', 'Ist Ihre Praxis aktuell arbeitsfähig?'), responses: {}, time: now() });
   if (kind === 'capacity') state.surveys.unshift(rec = { ...base, title: extra.title || `${place}: ${T('Extra patients', 'Zusätzliche Patienten')}`, question: extra.question || T('Can you take additional patients from the affected area?', 'Können Sie zusätzliche Patienten aus dem betroffenen Gebiet aufnehmen?'), responses: {}, time: 'Now', kind: 'capacity' });
   if (kind === 'survey') state.surveys.unshift(rec = { ...base, title: extra.title || `${place}: ${T('Survey', 'Umfrage')}`, question: extra.question, responses: {}, time: 'Now' });
-  if (kind === 'message') state.messages.push(rec = { ...base, title: extra.title, body: extra.body, read: 0 });
+  if (kind === 'message') state.messages.push(rec = { ...base, title: extra.title, body: extra.body, ...(demoMode() ? { read: 0 } : {}) });
   window.CCAPI?.send(kind, rec, offices, extra.target || (inc && { lat: inc.lat, lon: inc.lon, radiusKm: inc.r + (ui.watch ? WATCH_KM : 0), label: inc.name }), extra.extraNames);
-  log(`${{ request: T('Status request', 'Statusabfrage'), capacity: T('Capacity request', 'Kapazitätsabfrage'), survey: T('Survey', 'Umfrage'), message: T('Alert', 'Meldung') }[kind]} → ${fmt(ids.length)} ${T('doctors', 'Ärzte')} · ${place}`);
-  save(); notify(T('Sent (simulation). Replies are arriving live.', 'Gesendet (Simulation). Antworten treffen live ein.'));
-  stream(kind, id); refresh(); wave(inc);
+  log(`${{ request: T('Status request', 'Statusabfrage'), capacity: T('Capacity request', 'Kapazitätsabfrage'), survey: T('Survey', 'Umfrage'), message: T('Alert', 'Meldung') }[kind]} → ${fmt(ids.length)} ${T('practices', 'Praxen')} · ${place}`);
+  save(); notify(T('Message queued for the backend; delivery is not yet confirmed.', 'Nachricht für das Backend vorgemerkt; Zustellung noch nicht bestätigt.'));
+  if (demoMode()) stream(kind, id);
+  refresh(); wave(inc);
 }
-// Simulated replies trickle in so the map and stats move live during the demo.
+
+// Synthetic replies never replace an app answer or a real status report.
 function stream(kind, id) {
-  clearInterval(streams[id]);
-  streams[id] = setInterval(() => {
-    const list = kind === 'request' ? state.requests : kind === 'message' ? state.messages : state.surveys, c = list.find(x => x.id === id);
-    if (!c) return clearInterval(streams[id]);
-    const total = c.targets.length, batch = Math.max(1, Math.ceil(total / 14));
-    if (kind === 'message') { c.read = Math.min(Math.round(total * .9), c.read + batch); if (c.read >= Math.round(total * .9)) clearInterval(streams[id]); }
-    else {
-      // ~12-20% never answer: non-response must stay visible, never become "unavailable".
-      const open = c.targets.filter(t => !c.responses[t]), take = Math.min(batch, open.length - Math.ceil(total * (kind === 'request' ? .12 : .2)));
-      if (take <= 0) { clearInterval(streams[id]); delete seen[id]; log(`${c.title}: ${T('reply window closed', 'Antwortphase beendet')}`, '#536078'); return; }
-      const rand = rng(id + open.length), reported = seen[id] || (seen[id] = new Set()), before = reported.size, fresh = [];
-      for (const t of open.slice(0, take)) {
-        const d = doctorById(t), o = officeById(d.office), s = effective(o), r = rand();
-        if (window.CCAPI?.isLinked(o.id)) continue; // a real app practice answers for itself
+  if (!demoMode()) return;
+  clearInterval(streams.get(id));
+  const timer = setInterval(() => {
+    const list = kind === 'request' ? state.requests : kind === 'message' ? state.messages : state.surveys;
+    const rec = list.find(r => r.id === id && r.demoStream);
+    const stop = () => { clearInterval(timer); streams.delete(id); };
+    if (!demoMode() || !rec) return stop();
+    const total = rec.targets.length, batch = Math.max(1, Math.ceil(total / 14));
+    if (kind === 'message') {
+      const max = Math.ceil(total * .9);
+      rec.read = Math.min(max, (rec.read || 0) + batch);
+      if (rec.read >= max) stop();
+    } else {
+      const open = rec.targets.filter(id => typeof id === 'number' && !Object.hasOwn(rec.responses, id) && !window.CCAPI?.isLinked(id) && officeById(id));
+      const cap = Math.max(1, Math.floor(total * (kind === 'request' ? .88 : .8)));
+      const take = Math.min(batch, open.length, Math.max(0, cap - Object.keys(rec.responses).length));
+      if (!take) return stop();
+      const rand = rng(id + open.length), fresh = [];
+      for (const target of open.slice(0, take)) {
+        const o = officeById(target), s = effective(o), r = rand();
         if (kind === 'request') {
-          const ans = s === 'unavailable' ? (r < .85 ? 'unavailable' : 'available') : (r < .88 ? 'available' : 'unavailable');
-          c.responses[t] = ans; if (!reported.has(o.id)) { reported.add(o.id); reportOffice(o, ans); fresh.push([officeGeo(o), ans === 'available' ? SCOL[0] : SCOL[1]]); }
-        } else c.responses[t] = s === 'unavailable' ? (r < .8 ? 'no' : 'unaware') : r < .55 ? 'yes' : r < .9 ? 'no' : 'unaware';
+          const answer = s === 'unavailable' ? (r < .85 ? 'unavailable' : 'available') : (r < .88 ? 'available' : 'unavailable');
+          rec.responses[target] = answer;
+          if (reportOffice(o, answer, new Date().toISOString(), true)) { state.newReports = (state.newReports || 0) + 1; fresh.push([officeGeo(o), answer === 'available' ? SCOL[0] : SCOL[1]]); }
+        } else rec.responses[target] = s === 'unavailable' ? (r < .8 ? 'no' : 'unaware') : r < .55 ? 'yes' : r < .9 ? 'no' : 'unaware';
       }
-      if (kind === 'request') { state.newReports += reported.size - before; if (state.page === 'live') flash(fresh); } // one disruption per practice, not per doctor
+      if (kind === 'request' && state.page === 'live') flash(fresh);
     }
     state.updated = now(); save();
     if (state.page === 'live') refresh(); else if (['requests', 'messages', 'overview'].includes(state.page) && !$('modal').open) render();
   }, 900);
+  streams.set(id, timer);
 }
 function simulateImpact(inc) {
+  if (!demoMode() || !inc) return;
   const rand = rng(inc.id), hit = inArea(inc).filter(o => effective(o) === 'available' && rand() < .6);
-  hit.forEach(o => reportOffice(o, 'unavailable'));
-  state.newReports += hit.length; state.updated = now();
+  const changed = hit.filter(o => reportOffice(o, 'unavailable', new Date().toISOString(), true));
+  state.newReports = (state.newReports || 0) + changed.length; state.updated = now();
   state.history.push(pct(aggregate(allOffices()).available, allOffices().length));
-  log(`${inc.name}: ${fmt(hit.length)} ${T('practices reported unavailable', 'Praxen melden Ausfall')}`, '#d94246');
+  log(`${inc.name}: ${fmt(changed.length)} ${T('simulated unavailable practices', 'simulierte Praxisausfälle')}`, '#d94246');
   save(); refresh();
 }
 
@@ -167,7 +178,7 @@ function buildPage() {
       clusterProperties: { un: ['+', ['case', ['==', ['get', 's'], 1], 1, 0]], uk: ['+', ['case', ['==', ['get', 's'], 2], 1, 0]] } });
     const ratio = ['/', ['get', 'un'], ['get', 'point_count']];
     map.addLayer({ id: 'cc-cl', type: 'circle', source: 'pts', filter: ['has', 'point_count'], paint: {
-      'circle-color': ['interpolate', ['linear'], ratio, 0, '#24952b', .1, '#8bbf3c', .2, '#f1b800', .35, '#d94246'],
+      'circle-color': ['case', ['>', ['get', 'uk'], 0], SCOL[2], ['interpolate', ['linear'], ratio, 0, '#24952b', .1, '#8bbf3c', .2, '#f1b800', .35, '#d94246']],
       'circle-radius': ['interpolate', ['linear'], ['get', 'point_count'], 10, 13, 200, 20, 2000, 30], 'circle-opacity': .88,
       'circle-stroke-width': 3, 'circle-stroke-color': 'rgba(255,255,255,.75)' } });
     map.addLayer({ id: 'cc-cl-n', type: 'symbol', source: 'pts', filter: ['has', 'point_count'], layout: { 'text-field': ['get', 'point_count_abbreviated'], 'text-font': ['Noto Sans Bold'], 'text-size': 12 }, paint: { 'text-color': '#fff' } });
@@ -245,11 +256,11 @@ function orbit(on) {
 
 function practicePopup(id, coords) {
   const o = officeById(id); if (!o) return;
-  const s = effective(o), docs = doctorsOf(id), v = state.overrides[id], age = v ? state.hours - v.at : o.age + state.hours, [lon, lat] = officeGeo(o);
+  const s = effective(o), docs = doctorsOf(id), v = state.overrides[id], age = v && Number.isFinite(v.atMs) ? Math.floor((Date.now() - v.atMs) / 3600000) : v ? state.hours - v.at : o.age + state.hours, [lon, lat] = officeGeo(o);
   popup?.remove();
   popup = new maplibregl.Popup({ offset: 10, maxWidth: '300px', className: 'cc-pop' }).setLngLat(coords).setHTML(`
-    <div class="cc-pop-h"><span class="cc-chip" style="--c:${SCOL[STATUS.indexOf(s)]}">${label(s)}${v?.limited && s === 'available' ? ` · ${T('limited', 'eingeschränkt')}` : ''}</span><span class="tiny muted">${s === 'unknown' && !o.last && !v ? T('never reported', 'nie gemeldet') : `${T('reported', 'gemeldet')} ${age ? `${age} h ${T('ago', 'her')}` : T('just now', 'gerade eben')}`}</span></div>
-    <b>${esc(window.CCAPI?.nameFor(id) || o.name)}</b>${window.CCAPI?.nameFor(id) ? ` <span class="cc-chip">${T('Connected app', 'App verbunden')}</span>` : ''}<div class="tiny muted">${esc(cells[o.cell].name)} · ${esc(nameGroup(grp(o)))} · ${lat.toFixed(4)}, ${lon.toFixed(4)}</div>
+    <div class="cc-pop-h"><span class="cc-chip" style="--c:${SCOL[STATUS.indexOf(s)]}">${label(s)}${v?.limited && s === 'available' ? ` · ${T('limited', 'eingeschränkt')}` : ''}</span><span class="tiny muted">${demoMode() && (!v || v.synthetic || !Number.isFinite(v.atMs)) ? T('demo status', 'Demo-Status') : !v ? T('no backend report', 'keine Backend-Meldung') : `${T('reported', 'gemeldet')} ${age ? `${age} h ${T('ago', 'her')}` : T('just now', 'gerade eben')}`}</span></div>
+    <b>${esc(window.CCAPI?.nameFor(id) || o.name)}</b>${window.CCAPI?.nameFor(id) ? ` <span class="cc-chip">${T('Demo app link', 'Demo-App-Verknüpfung')}</span>` : ''}<div class="tiny muted">${esc(cells[o.cell].name)} · ${esc(nameGroup(grp(o)))} · ${lat.toFixed(4)}, ${lon.toFixed(4)}</div>
     <ul class="cc-docs">${docs.slice(0, 4).map(d => `<li>${esc(d.first + ' ' + d.last)} <span class="muted">· ${T(...specialties[d.specialty])}</span></li>`).join('')}</ul>
     <div class="cc-pop-a"><button class="primary" data-cc="askPractice" data-id="${id}">${T('Ask: can you work?', 'Fragen: arbeitsfähig?')}</button>
     <a class="btn" target="_blank" rel="noopener" href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat},${lon}">${T('Street View', 'Street View')} ↗</a>
@@ -311,7 +322,7 @@ function rightPanel() {
   const inc = incidents().find(i => i.id === ui.sel);
   if (inc) return incidentPanel(inc);
   const a = aggregate(filteredOffices()), act = incidents().filter(i => i.active);
-  return `<div class="cc-head"><h2>${T('Situation', 'Lage')} – ${esc(nameGroup(state.scope === 'all' ? 'all' : Number(state.scope)))}</h2><span class="cc-livedot">${T('Live', 'Live')}</span></div>
+  return `<div class="cc-head"><h2>${T('Situation', 'Lage')} – ${esc(nameGroup(state.scope === 'all' ? 'all' : Number(state.scope)))}</h2><span>${demoMode()?T('Demo statuses and backend reports', 'Demo-Status und Backend-Meldungen'):T('Backend reports', 'Backend-Meldungen')}</span></div>
     <div class="cc-big"><b>${pct(a.available, a.total)}%</b><span>${T('of practices available', 'der Praxen verfügbar')}<br><span class="tiny muted">${fmt(a.available)} / ${fmt(a.total)}</span></span></div>${bar(a)}
     <div class="cc-kgrid"><div><b style="color:${SCOL[1]}">${fmt(a.unavailable)}</b>${label('unavailable')}</div><div><b>${fmt(a.unknown)}</b>${label('unknown')}</div><div><b style="color:var(--blue)">${fmt(act.length)}</b>${T('Active incidents', 'Aktive Lagen')}</div></div>
     ${proposals().map((p, i) => `<div class="cc-proposal" role="alert"><span class="cc-chip" style="--c:${p.status === 'CLOSED' ? SCOL[1] : '#e0a100'}">${p.status === 'CLOSED' ? T('Closed', 'Geschlossen') : T('Limited', 'Eingeschränkt')}</span>
@@ -319,7 +330,7 @@ function rightPanel() {
       <div class="buttonrow"><button class="primary" data-cc="fromProposal" data-k="${i}">${T('Create incident from report', 'Lage aus Meldung anlegen')}</button>${p.disruptionId ? `<button data-cc="closeDisruption" data-k="${i}" title="${T('Marks the disruption resolved for the practice too', 'Markiert die Störung auch für die Praxis als behoben')}">${T('Close (KVB)', 'Schließen (KVB)')}</button>` : ''}<button data-cc="dismissProposal" data-k="${i}">${T('Dismiss', 'Verwerfen')}</button></div></div>`).join('')}
     <button class="primary cc-wide" data-cc="new">+ ${T('New incident', 'Neue Lage')}</button>
     <h3>${T('Active incidents', 'Aktive Lagen')}</h3>
-    ${act.length ? act.map(i => { const s = areaStats(inArea(i)); return `<button class="cc-inc" data-cc="select" data-id="${i.id}" style="--c:${TYPES[i.type][0]}"><span class="cc-chip">${typeName(i.type)}</span><b>${esc(i.name)}</b><span class="tiny muted">${i.r} km · ${fmt(s.total)} ${T('practices', 'Praxen')} · ${pct(s.available, s.total)}% ${T('available', 'verfügbar')}</span>${bar(s)}</button>`; }).join('') : `<p class="muted tiny">${T('No active incidents. Create one to target doctors in an affected area.', 'Keine aktiven Lagen. Legen Sie eine an, um Ärzte im betroffenen Gebiet anzusprechen.')}</p>`}`;
+    ${act.length ? act.map(i => { const s = areaStats(inArea(i)); return `<button class="cc-inc" data-cc="select" data-id="${esc(i.id)}" style="--c:${TYPES[i.type][0]}"><span class="cc-chip">${typeName(i.type)}</span><b>${esc(i.name)}</b><span class="tiny muted">${esc(i.r)} km · ${fmt(s.total)} ${T('practices', 'Praxen')} · ${pct(s.available, s.total)}% ${T('available', 'verfügbar')}</span>${bar(s)}</button>`; }).join('') : `<p class="muted tiny">${T('No active incidents. Create one to target doctors in an affected area.', 'Keine aktiven Lagen. Legen Sie eine an, um Ärzte im betroffenen Gebiet anzusprechen.')}</p>`}`;
 }
 function draftPanel() {
   const d = ui.draft, placed = d.lon != null, s = placed ? areaStats(inArea(d)) : null;
@@ -352,7 +363,7 @@ function incidentPanel(inc) {
   const z = zones(inc), offices = z.inside, s = areaStats(offices), c = [inc.lon, inc.lat];
   const camp = [...state.requests.filter(r => r.incident === inc.id).map(r => ['request', r]), ...state.surveys.filter(r => r.incident === inc.id).map(r => [r.kind || 'survey', r]), ...state.messages.filter(r => r.incident === inc.id).map(r => ['message', r])].sort((a, b) => b[1].id - a[1].id);
   const near = inc.active ? allOffices().filter(o => effective(o) === 'available').map(o => [o, km(c, officeGeo(o))]).filter(x => x[1] > inc.r).sort((a, b) => a[1] - b[1]).slice(0, 5) : [];
-  return `<div class="cc-head"><button class="round" data-cc="back" title="${T('Back', 'Zurück')}" aria-label="${T('Back', 'Zurück')}">←</button><div class="grow"><span class="cc-chip" style="--c:${TYPES[inc.type][0]}">${typeName(inc.type)}</span><h2>${esc(inc.name)}</h2><span class="tiny muted">${T('since', 'seit')} ${inc.time} · ${T('radius', 'Radius')} ${inc.r} km${inc.active ? '' : ' · ' + T('resolved', 'beendet')}</span></div></div>
+  return `<div class="cc-head"><button class="round" data-cc="back" title="${T('Back', 'Zurück')}" aria-label="${T('Back', 'Zurück')}">←</button><div class="grow"><span class="cc-chip" style="--c:${TYPES[inc.type][0]}">${typeName(inc.type)}</span><h2>${esc(inc.name)}</h2><span class="tiny muted">${T('since', 'seit')} ${esc(inc.time)} · ${T('radius', 'Radius')} ${esc(inc.r)} km${inc.active ? '' : ' · ' + T('resolved', 'beendet')}</span></div></div>
     <div class="cc-big"><b style="color:${s.available / (s.total || 1) < .6 ? SCOL[1] : SCOL[0]}">${pct(s.available, s.total)}%</b><span>${T('available in area', 'verfügbar im Gebiet')}<br><span class="tiny muted">${fmt(s.available)} / ${fmt(s.total)} ${T('practices', 'Praxen')} · ${fmt(s.doctors)} ${T('doctors', 'Ärzte')}</span></span></div>${bar(s)}
     <div class="cc-kgrid"><div><b style="color:${SCOL[0]}">${fmt(s.available)}</b>${label('available')}</div><div><b style="color:${SCOL[1]}">${fmt(s.unavailable)}</b>${label('unavailable')}</div><div><b>${fmt(s.unknown)}</b>${label('unknown')}</div></div>
     ${inc.reporter ? reporterCard(inc.reporter, false) : ''}
@@ -367,11 +378,11 @@ function incidentPanel(inc) {
     ${camp.length ? `<h3>${T('Communication', 'Kommunikation')}</h3>${camp.map(([k, r]) => campRow(k, r)).join('')}` : ''}
     <h3>${T('Availability by specialty', 'Verfügbarkeit nach Fachgruppe')}</h3>${s.spec.map((v, i) => v[0] ? `<div class="cc-spec"><span>${T(...specialties[i])}</span><div class="bar"><i style="width:${pct(v[1], v[0])}%"></i></div><b>${pct(v[1], v[0])}%</b></div>` : '').join('')}
     ${near.length ? `<h3>${T('Nearest available practices outside the area', 'Nächste verfügbare Praxen außerhalb')}</h3>${near.map(([o, d]) => `<button class="cc-near" data-cc="fly" data-id="${o.id}"><i class="dot" style="background:${SCOL[0]}"></i><span class="grow">${esc(o.name)}</span><span class="tiny muted">${d.toFixed(1)} km</span></button>`).join('')}` : ''}
-    ${inc.active ? `<div class="cc-demo"><span class="tiny muted">${T('Demo', 'Demo')}</span><button data-cc="impact">${T('Simulate impact', 'Auswirkung simulieren')}</button><button data-cc="resolve">${T('Resolve incident', 'Lage beenden')}</button></div>` : ''}`;
+    ${inc.active ? `<div class="cc-demo">${demoMode()?`<button data-cc="impact">${T('Simulate impact (demo)', 'Auswirkung simulieren (Demo)')}</button>`:''}<button data-cc="resolve">${T('Resolve incident', 'Lage beenden')}</button></div>` : ''}`;
 }
 function campRow(kind, r) {
   const total = r.targets.length;
-  if (kind === 'message') return `<div class="cc-camp"><div class="row between"><b>${esc(r.title)}</b><span class="tiny muted">${pct(r.read, total)}% ${T('opened', 'geöffnet')}</span></div><div class="bar"><i style="width:${pct(r.read, total)}%"></i></div></div>`;
+  if (kind === 'message') return `<div class="cc-camp"><b>${esc(r.title)}</b><span class="tiny muted">${deliveryLabel(r)} · ${demoMode()&&r.demoStream?`${fmt(r.read||0)} ${T('simulated openings', 'simulierte Öffnungen')}`:T('Opening counts unavailable', 'Öffnungszahlen nicht verfügbar')}</span></div>`;
   const v = Object.values(r.responses), n = v.length, cnt = k => v.filter(x => x === k).length;
   const parts = kind === 'request' ? [[cnt('available'), SCOL[0], T('can work', 'arbeitsfähig')], [cnt('unavailable'), SCOL[1], T('cannot', 'nicht')]]
     : [[cnt('yes'), kind === 'capacity' ? SCOL[0] : '#c34a43', kind === 'capacity' ? T('can take more', 'nehmen mehr auf') : T('yes', 'ja')], [cnt('no'), kind === 'capacity' ? '#c34a43' : SCOL[0], T('no', 'nein')], [cnt('unaware'), '#d99b18', T('unaware', 'unklar')]];
@@ -380,7 +391,7 @@ function campRow(kind, r) {
     <div class="cc-camp-l">${parts.map(p => `<span><i class="dot" style="background:${p[1]}"></i>${fmt(p[0])} ${p[2]}</span>`).join('')}<span class="muted">${fmt(total - n)} ${T('pending', 'offen')}</span></div></div>`;
 }
 const legend = () => `${STATUS.map((s, i) => `<span><i class="dot" style="background:${SCOL[i]}"></i>${label(s)}</span>`).join('')}<span class="muted" title="${T('Cluster colour: green → red = rising share of unavailable practices', 'Clusterfarbe: grün → rot = steigender Anteil nicht verfügbarer Praxen')}">${T('Clusters ⓘ', 'Cluster ⓘ')}</span>`;
-const feedHtml = () => `<button class="cc-feed-h" data-cc="feed" aria-expanded="${ui.feedOpen}"><span class="cc-livedot">${T('Live activity', 'Live-Aktivität')}</span><span>${ui.feedOpen ? '▾' : '▴'}</span></button>${ui.feedOpen ? `<ol>${feed().slice(0, 7).map(f => `<li><i class="dot" style="background:${f.col}"></i><span class="grow">${esc(f.text)}</span><span class="tiny muted">${f.t}</span></li>`).join('') || `<li class="muted">${T('Waiting for events…', 'Warte auf Ereignisse…')}</li>`}</ol>` : ''}`;
+const feedHtml = () => `<button class="cc-feed-h" data-cc="feed" aria-expanded="${ui.feedOpen}"><span>${T('Activity', 'Aktivität')}</span><span>${ui.feedOpen ? '▾' : '▴'}</span></button>${ui.feedOpen ? `<ol>${feed().slice(0, 7).map(f => `<li><span class="grow">${esc(f.text)}</span><span class="tiny muted">${esc(f.t)}</span></li>`).join('') || `<li class="muted">${T('Waiting for events…', 'Warte auf Ereignisse…')}</li>`}</ol>` : ''}`;
 
 function refresh() {
   if (!page || state.page !== 'live') return;
@@ -392,7 +403,7 @@ function refresh() {
 
 // ---------- Hook into the mockup's renderer ----------
 icons.live = '<circle cx="12" cy="12" r="2"/><path d="M16.2 7.8a6 6 0 0 1 0 8.4M7.8 16.2a6 6 0 0 1 0-8.4M19.1 4.9a10 10 0 0 1 0 14.2M4.9 19.1a10 10 0 0 1 0-14.2"/>';
-navs.splice(1, 0, ['live', 'live', 'Live Crisis Map', 'Live-Lagekarte']);
+navs.splice(1, 0, ['live', 'live', 'Crisis Map', 'Lagekarte']);
 const baseRender = render;
 let lastPage = null, lastScope = state.scope;
 render = function () {
@@ -412,10 +423,10 @@ function overviewStrip(content) {
   const act = incidents().filter(i => i.active), prop = proposals().length;
   const el = document.createElement('button');
   el.className = 'cc-strip'; el.dataset.page = 'live';
-  el.innerHTML = prop ? `<span class="cc-livedot">${fmt(prop)} ${T('new report(s) from the app', 'neue Meldung(en) aus der App')}</span><span class="grow">${proposals().slice(0, 2).map(p => `<b>${esc(p.name)}</b> · ${p.status === 'CLOSED' ? T('closed', 'geschlossen') : T('limited', 'eingeschränkt')}`).join(' &nbsp;|&nbsp; ')}</span><span>${T('Review on live map', 'Auf Live-Karte prüfen')} →</span>`
+  el.innerHTML = prop ? `<span>${fmt(prop)} ${T('new report(s) from the app', 'neue Meldung(en) aus der App')}</span><span class="grow">${proposals().slice(0, 2).map(p => `<b>${esc(p.name)}</b> · ${p.status === 'CLOSED' ? T('closed', 'geschlossen') : T('limited', 'eingeschränkt')}`).join(' &nbsp;|&nbsp; ')}</span><span>${T('Review on map', 'Auf Karte prüfen')} →</span>`
     : act.length
-    ? `<span class="cc-livedot">${fmt(act.length)} ${T('active incident(s)', 'aktive Lage(n)')}</span><span class="grow">${act.slice(0, 3).map(i => `<b style="color:${TYPES[i.type][0]}">${esc(i.name)}</b> · ${pct(areaStats(inArea(i)).available, inArea(i).length)}% ${T('available', 'verfügbar')}`).join(' &nbsp;|&nbsp; ')}</span><span>${T('Open live crisis map', 'Live-Lagekarte öffnen')} →</span>`
-    : `<span class="cc-livedot">${T('Live Crisis Map', 'Live-Lagekarte')}</span><span class="grow">${T('Mark an affected area on the real map and reach the doctors inside it in seconds.', 'Betroffenes Gebiet auf der echten Karte markieren und die Ärzte darin in Sekunden erreichen.')}</span><span>${T('Open', 'Öffnen')} →</span>`;
+    ? `<span>${fmt(act.length)} ${T('active incident(s)', 'aktive Lage(n)')}</span><span class="grow">${act.slice(0, 3).map(i => `<b style="color:${TYPES[i.type][0]}">${esc(i.name)}</b> · ${pct(areaStats(inArea(i)).available, inArea(i).length)}% ${T('available', 'verfügbar')}`).join(' &nbsp;|&nbsp; ')}</span><span>${T('Open crisis map', 'Lagekarte öffnen')} →</span>`
+    : `<span>${T('Crisis Map', 'Lagekarte')}</span><span class="grow">${demoMode()?T('Mark an area and address practices from the fictional register.', 'Gebiet markieren und Praxen aus dem fiktiven Register adressieren.'):T('Mark an area and address practices.', 'Gebiet markieren und Praxen adressieren.')}</span><span>${T('Open', 'Öffnen')} →</span>`;
   content.prepend(el);
 }
 
@@ -477,7 +488,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && ui.draft &
 function alertModal(inc) {
   modal(T('Send alert to doctors in area', 'Meldung an Ärzte im Gebiet'), `<form id="ccAlert" class="formgrid"><label class="wide">${T('Title', 'Titel')}<input name="title" required maxlength="100" value="${esc(inc.name)}"></label>
     <label class="wide">${T('Message', 'Meldung')}<textarea name="body" required rows="4">${T(`Incident in your area (${typeName(inc.type)}). Please report your practice status in the app and follow the instructions of the local authorities.`, `Lage in Ihrem Gebiet (${typeName(inc.type)}). Bitte melden Sie Ihren Praxisstatus in der App und folgen Sie den Anweisungen der örtlichen Behörden.`)}</textarea></label>
-    <div class="wide banner">${fmt(areaStats(zones(inc).targets).doctors)} ${T('doctors in the area will receive this message.', 'Ärzte im Gebiet erhalten diese Meldung.')}</div><button class="primary wide">${T('Send alert', 'Meldung senden')}</button></form>`);
+    <div class="wide banner">${fmt(areaStats(zones(inc).targets).doctors)} ${T('doctors targeted; delivery is not confirmed.', 'Ärzte adressiert; Zustellung nicht bestätigt.')}</div><button class="primary wide">${T('Send alert', 'Meldung senden')}</button></form>`);
 }
 function surveyModal(inc) {
   modal(T('Quick survey for doctors in area', 'Kurzumfrage für Ärzte im Gebiet'), `<form id="ccSurvey" class="formgrid"><label class="wide">${T('Question', 'Frage')}<textarea name="question" required rows="2" maxlength="250">${T(`Are you affected by the ${typeName(inc.type).toLowerCase()}?`, `Sind Sie von der Lage (${typeName(inc.type)}) betroffen?`)}</textarea></label>
@@ -491,9 +502,13 @@ document.addEventListener('submit', e => {
   $('modal').close();
   f.id === 'ccAlert' ? campaign('message', inc, zones(inc).targets, { title: v.title.trim(), body: v.body.trim() }) : campaign('survey', inc, zones(inc).targets, { question: v.question.trim() });
 });
+// Resume only explicitly marked demo campaigns after a reload.
+if (demoMode()) {
+  state.requests.filter(r => r.demoStream).forEach(r => stream('request', r.id));
+  state.surveys.filter(r => r.demoStream).forEach(r => stream(r.kind || 'survey', r.id));
+  state.messages.filter(r => r.demoStream).forEach(r => stream('message', r.id));
+}
 
-// Resume streams for campaigns still mid-flight after a reload.
-state.requests.filter(r => r.incident !== undefined && Object.keys(r.responses).length < r.targets.length * .88).forEach(r => stream('request', r.id));
 window.CC = { typeByLabel: l => Object.keys(TYPES).find(k => TYPES[k][2] === l || TYPES[k][1] === l), flyToOffice: id => { const o = officeById(id); if (!o) return; const g = officeGeo(o); ui.noIntro = true; if (!map) return; map.flyTo({ center: g, zoom: 13 }); map.once('moveend', () => practicePopup(id, g)); }, campaign, zones, inArea, areaStats, km, officeGeo, doctorsOf, incidents, proposals, startDraft, refresh, log, flash, SCOL, WATCH_KM, typeName, flyToCell: id => {
     state.page = 'live'; render();
     ui.noIntro = true; const pts = cells[id].geo.flat(3), xs = pts.filter((_, i) => i % 2 === 0), ys = pts.filter((_, i) => i % 2);

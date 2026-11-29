@@ -1,4 +1,4 @@
-// CrisisConnect Praxis: iPhone web app for practices (contracts/mobile-api.md: POST /api/status, practice messages).
+// Plan B Praxis: iPhone web app for practices (contracts/mobile-api.md: POST /api/status, practice messages).
 'use strict';
 
 // ---------- State (local to this phone) ----------
@@ -56,7 +56,7 @@ const ago = iso => {
 };
 const hhmm = iso => new Date(iso).toLocaleTimeString(S.lang === 'en' ? 'en-GB' : 'de-DE', { hour: '2-digit', minute: '2-digit' });
 
-// ---------- API: the CrisisConnect backend (same origin, or via server.mjs). Login = KVB account, token per device. ----------
+// ---------- API: the Plan B backend (same origin, or via server.mjs). Login = KVB account, token per device. ----------
 async function api(method, path, body) {
   const r = await fetch(path, { method, headers: { Accept: 'application/json', ...(S.token ? { Authorization: `Bearer ${S.token}` } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
   if (r.status === 401 && !path.startsWith('/auth/')) { signedOut(t('Sitzung abgelaufen oder Zugang von der KVB gesperrt. Bitte neu anmelden.', 'Session expired or access blocked by the KVB. Please sign in again.')); throw Object.assign(new Error('401'), { status: 401, silent: true }); }
@@ -191,7 +191,7 @@ function render() {
 function onboarding() {
   return `<section class="onboard">
     <img src="icons/icon-512.png" alt="" class="ob-icon" width="112" height="112">
-    <h1>CrisisConnect<br><span>Praxis</span></h1>
+    <h1>Plan B<br><span>Praxis</span></h1>
     <p>${t('Melden Sie der KVB in Sekunden, ob Ihre Praxis arbeiten kann. Auch wenn die Praxis-IT ausfällt.', 'Tell the KVB in seconds whether your practice can operate, even when the practice IT is down.')}</p>
     <form class="ob-form" data-form="login" novalidate>
       ${ui.loginError ? `<p class="ob-err" role="alert">${ico('lock')} ${esc(ui.loginError)}</p>` : ''}
@@ -367,7 +367,7 @@ document.addEventListener('submit', async e => {
   if (!username || !password) { ui.loginError = t('Bitte Benutzername und Passwort eingeben.', 'Please enter username and password.'); return render(); }
   ui.typedUser = username; ui.busy = true; ui.loginError = ''; render();
   try {
-    const r = await fetch('/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password, deviceName: `CrisisConnect Praxis · ${/iPhone|iPad/.test(navigator.userAgent) ? 'iPhone' : /Android/.test(navigator.userAgent) ? 'Android' : 'Browser'}` }) });
+    const r = await fetch('/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password, deviceName: `Plan B Praxis · ${/iPhone|iPad/.test(navigator.userAgent) ? 'iPhone' : /Android/.test(navigator.userAgent) ? 'Android' : 'Browser'}` }) });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(r.status === 429 ? t('Zu viele Versuche. Bitte in einigen Minuten erneut versuchen.', 'Too many attempts. Please try again in a few minutes.') : r.status === 401 ? t('Benutzername oder Passwort falsch.', 'Wrong username or password.') : t('Anmeldung gerade nicht möglich.', 'Sign-in is not possible right now.'));
     if (S.username && S.username !== d.user.id) Object.assign(S, { history: [], answers: {}, read: {}, sentNotes: [], pendingDisr: [], resolving: {} }); // another practice on this phone

@@ -4,15 +4,14 @@ This runbook sets up a **hackathon demo using synthetic data only**. Resource
 names are examples: reuse sponsor-provided resources when available. Azure
 resources incur costs; agree on the subscription, region and budget first.
 
-> **Security:** The current backend has no user authentication. Public ingress
-> also exposes the REST API. Do not use real patient data or other confidential
-> information. This runbook is not a production security assessment.
-
-> **Destructive demo reset:** Each backend start recreates its managed tables in
-> PostgreSQL, deleting dashboard data, mobile status reports, messages and
-> answers. This also happens on revision restarts and when additional replicas
-> start. Use one replica and a dedicated disposable demo database only; do not
-> deploy this configuration against a shared or production database.
+> **Security:** Staff endpoints require configured Basic credentials and practice
+> endpoints require device Bearer tokens. Keep ingress restricted and require
+> HTTPS; other findings in the audit remain open. This runbook is not a
+> production security assessment.
+>
+> **Database migration:** Production uses Flyway and does not reset or seed
+> data at startup. Existing nonempty schemas without Flyway history are not
+> automatically baselined. Back up and migrate existing data explicitly.
 
 ## Agent execution contract
 
@@ -55,10 +54,12 @@ GitHub (main) → GitHub Actions → Azure Container Registry
 Browser / Flutter → HTTPS → Azure Container App → PostgreSQL Flexible Server
 ```
 
-`services/status-backend/Dockerfile` builds a Java 21 image. Quarkus serves the
-website and REST API on port `8080`. Local `dev` and `test` use H2; the image's
-production profile uses PostgreSQL. Cosmos DB NoSQL is not a drop-in replacement
-for the current JDBC/Hibernate access.
+`services/status-backend/Dockerfile` uses Java 25. Quarkus serves the website
+and REST API on port `8080`. Its default image is an in-memory seeded demo;
+this runbook explicitly builds the separate `prod` image for PostgreSQL.
+The database kind is fixed at Quarkus build time: setting a runtime profile on
+a demo image does not turn it into a production image. Cosmos DB NoSQL is not
+a drop-in replacement for the current JDBC/Hibernate access.
 
 ## 1. Confirm prerequisites and resource names
 
@@ -148,11 +149,10 @@ visibility is known.
 > to your subscription. Use it only after an explicit risk decision, never as
 > protection for real health data.
 
-The current `%prod` configuration in
-`services/status-backend/src/main/resources/application.properties` sets
-`schema-management.strategy=update`, which can change the database schema at
-startup. Use a dedicated demo database and confirm that schema changes are
-approved. Set up controlled migrations before long-term use.
+The `%prod` profile applies versioned Flyway migrations and validates the
+Hibernate schema. Use a fresh approved database for the demo. For an existing
+nonempty schema without Flyway history, preserve a verified backup and plan a
+separate data-preserving migration; do not enable automatic baselining blindly.
 
 **Done when:** the database exists, network and schema permissions are approved,
 and the host, database name, user and secret owner are known.
@@ -189,7 +189,8 @@ configuration are present. The actual image pull is verified in step 11.
 ## 6. Configure the database in the container app
 
 1. Under Container App → **Settings → Secrets**, an authorized person creates
-   secret `db-password` containing the PostgreSQL password.
+   secret `db-password` and a separate strong staff password using an approved
+   secret-handling process.
 2. In the container configuration under **Environment variables**, set:
 
    | Variable | Value |
@@ -197,13 +198,16 @@ configuration are present. The actual image pull is verified in step 11.
    | `DB_URL` | `jdbc:postgresql://<SERVER>.postgres.database.azure.com:5432/insthealthcom?sslmode=verify-full&sslfactory=org.postgresql.ssl.DefaultJavaSSLFactory` |
    | `DB_USERNAME` | PostgreSQL username |
    | `DB_PASSWORD` | Secret reference to `db-password` |
+   | `STAFF_AUTH_USERNAME` | Staff username |
+   | `STAFF_AUTH_PASSWORD` | Secret reference to the staff password |
+   | `DASHBOARD_OTHER_MODE_URL` | Optional URL of a separately deployed demo dashboard; never share its database with production |
 
 3. Use the actual host and database name. `verify-full` checks the certificate
    and hostname; the issuing CA must be trusted by the image's Java truststore.
-   Do not use `localhost` as the Azure database host.
-4. Save the settings and create a new revision if required. Set all three
-   variables explicitly: the production profile otherwise has local PostgreSQL
-   defaults and is not configured for production H2.
+   Do not use `localhost` as the Azure database host. Configure proxy forwarding
+   only for trusted proxies so same-origin checks see the external HTTPS origin.
+4. Save the settings and create a new revision if required. The database and
+   staff credentials have no production defaults.
 
 **Done when:** the app configuration contains the intended non-secret values and
 the secret reference. Check secret names/references only, not secret values.
@@ -294,7 +298,8 @@ probe and replica settings match the demo plan.
 
 ## 10. Add the GitHub Actions workflow
 
-After approval, create `.github/workflows/deploy-status-backend.yml`:
+This example is not an active workflow or a deployment. After approval, create
+`.github/workflows/deploy-status-backend.yml`:
 
 ```yaml
 name: Deploy status backend
@@ -305,6 +310,9 @@ on:
       - main
     paths:
       - "services/status-backend/**"
+      - "services/operator-client/**"
+      - "contracts/**"
+      - ".dockerignore"
       - ".github/workflows/deploy-status-backend.yml"
   workflow_dispatch:
 
@@ -322,10 +330,10 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Set up Java 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
           java-version: "21"
@@ -336,7 +344,7 @@ jobs:
         run: ./mvnw -B test
 
       - name: Sign in to Azure with OIDC
-        uses: azure/login@v2
+        uses: azure/login@7184910d9eb2b1c5e48f7073824a90609bb9b6d6 # v2.3.1
         with:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
@@ -353,7 +361,7 @@ jobs:
           IMAGE_TAG: ${{ github.sha }}
         run: |
           IMAGE="$ACR_SERVER/status-backend:$IMAGE_TAG"
-          docker build --platform linux/amd64 -t "$IMAGE" services/status-backend
+          docker build --platform linux/amd64 -f services/status-backend/Dockerfile --build-arg QUARKUS_BUILD_PROFILE=prod -t "$IMAGE" .
           docker push "$IMAGE"
 
       - name: Deploy new revision
@@ -372,8 +380,10 @@ jobs:
 
 Bring the workflow to `main` through the approved branch/PR process. The merge
 triggers it; alternatively, after the merge use **Actions → Deploy status
-backend → Run workflow**. The commit SHA identifies the image version. For
-long-term use, pin Actions to reviewed commit SHAs and add appropriate controls.
+backend → Run workflow**. The commit SHA identifies the image version. Review
+upstream releases and update the pinned Action commit SHAs through the
+approved review process. `actions/setup-java` v4 is deprecated; review its
+successor before updating the pin. Add appropriate controls for long-term use.
 
 **Done when:** the approved workflow is on `main` and its run completes the
 test, image push, and deployment steps successfully. A workflow file alone is
@@ -393,27 +403,17 @@ not evidence of a deployed application.
    https://<APP-URL>/api/status
    ```
 
-   Confirm the website loads, readiness reports healthy, and the API returns a
-   JSON list.
-4. With approval to write demo data, submit a synthetic status via the website
-   or REST and confirm it appears in the list after reloading:
+   Confirm the website loads, readiness reports healthy, and the staff API
+   returns a JSON list only with the configured staff credentials. Staff write
+   requests require `X-Requested-With: XMLHttpRequest`.
+4. With approval to write demo data, create a synthetic practice account using
+   authenticated staff access. Sign in as that practice, submit a synthetic
+   status using its Bearer token, and confirm the staff API returns it. Do not
+   print credentials or tokens. Confirm approved data persists after restart.
 
-   ```bash
-   curl -i -X POST "https://<APP-URL>/api/status" \
-     -H "Content-Type: application/json" \
-     -d '{"practiceName":"Demo Practice","status":"OPERATIONAL","message":"Synthetic test"}'
-   ```
-
-   ```bash
-   curl "https://<APP-URL>/api/status"
-   ```
-
-   The POST should return HTTP `201`; the subsequent GET should contain the
-   submitted record. The record is intentionally deleted on the next backend
-   start; do not expect persistence across restarts.
-
-Both `import.sql` and `dashboard-seed.sql` are loaded in every profile, including
-the Azure PostgreSQL profile.
+The production image does not load `import.sql` or `dashboard-seed.sql` and
+never simulates dashboard responses. The configured other-mode URL is only a
+link to a separate deployment, not a runtime switch or a shared database.
 
 **Done when:** the workflow and ready revision are verified, website and API
 respond, and the approved synthetic write/read check passes. Report skipped

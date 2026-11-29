@@ -10,15 +10,12 @@ import jakarta.ws.rs.core.Response;
 import java.time.Instant;
 import java.util.List;
 
-/**
- * Practice → KVB messages (contracts/openapi.yaml, tag "notes").
- * shortcut: like the other practice endpoints, identity is the X-Practice-Name header until tokens exist.
- */
+/** Practice → KVB messages (practice and operator OpenAPI contracts). */
 public class NotesResource implements NotesApi {
 
     @Override
     @Transactional
-    public Response sendPracticeNote(String header, PracticeNoteRequest request) {
+    public Response sendPracticeNote(PracticeNoteRequest request, String header) {
         KvbNote n = new KvbNote();
         n.practiceName = Input.practiceHeader(header);
         n.text = Input.text(request.getText(), "text", 1000, true);

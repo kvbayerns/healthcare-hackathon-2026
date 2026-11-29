@@ -1,40 +1,50 @@
 # Status Backend (Quarkus)
 
-> **Destructive demo configuration:** Every backend start recreates the
-> Hibernate-managed tables in the configured database and loads the SQL seed.
-> Existing dashboard changes, mobile status reports, messages and answers are
-> deleted, including in PostgreSQL. Use a dedicated demo database only; never
-> point this configuration at a shared or production database. Multiple backend
-> instances must not use the same database.
+> **Demo and production data:** The default packaged image, dev and test use
+> in-memory H2, seed synthetic data and reset on restart. A separately built
+> production image uses PostgreSQL, Flyway migrations and no demo seed.
+> Existing nonempty schemas without Flyway history are never silently baselined;
+> back up and migrate them explicitly before deployment.
 
 Quarkus starter service under `services/status-backend/` providing:
 - KVB dashboard (static, served by Quarkus):
   - `/`: KVB dashboard (live crisis map, range targeting, statistics, dark mode); old `/v2/` links redirect here
   - `/starter.html`: the original starter status form
-- REST API per [`contracts/openapi.yaml`](../../contracts/openapi.yaml) and
+- REST API per [`contracts/practice-openapi.yaml`](../../contracts/practice-openapi.yaml),
+  [`contracts/operator-openapi.yaml`](../../contracts/operator-openapi.yaml), and
   [`contracts/mobile-api.md`](../../contracts/mobile-api.md): `/api/status`,
   `/api/practice/messages` (app), `/api/kvb/messages` (dashboard)
 - OpenAPI / Swagger UI (`/q/openapi`, `/q/swagger-ui`) and MicroProfile Health (`/q/health`)
 - Database access via Hibernate ORM with Panache:
-  - **Local dev/test (`%dev`, `%test`)**: in-memory H2
-  - **Container (`%prod`)**: PostgreSQL
+  - **Default demo, local dev/test**: in-memory H2, reset on restart
+  - **Explicitly built production**: PostgreSQL, persistent and not seeded
 
 ## KVB dashboard
 
-Open <http://localhost:8080/> after starting the backend (`./mvnw quarkus:dev`,
-Java 21+). Deep link to the crisis map: `/#live`. The original client mockup is kept for reference in `docs/crisisconnect/`.
+Set `STAFF_AUTH_USERNAME` and `STAFF_AUTH_PASSWORD` in your environment, then
+start the backend (`./mvnw quarkus:dev`, Java 21+) and open
+<http://localhost:8080/>. Sign in with those staff credentials when prompted.
+Deep link to the crisis map: `/#live`. The original client mockup is kept for reference in `docs/plan_b/`.
 
-- **Data:** practice locations and specialties are real (OpenStreetMap, ODbL) and
-  the 96 districts are real; practice/doctor names and availability are fictional.
-  `src/main/resources/dashboard-seed.sql` holds the demo register and map data;
-  `import.sql` seeds the mobile status API. Both run automatically at startup
-  on H2 and PostgreSQL. Rebuild the dashboard seed from the source snapshots with
-  `scripts/build_bavaria_data.py` (usage in the file header).
+- **Data:** Demo/dev/test seed synthetic practice and doctor names and
+  availability; locations and specialties are based on OpenStreetMap (ODbL),
+  and the 96 districts are real. `dashboard-seed.sql` and `import.sql` load
+  automatically on every demo startup. Production starts with geographic
+  reference data and an empty register. Rebuild the demo seed using
+  `scripts/build_bavaria_data.py`.
+- **Modes:** Simulation is available only in the demo; simulated responses are
+  not real app responses. Production never simulates. Each dashboard uses the
+  backend that serves it. Optionally set `DASHBOARD_OTHER_MODE_URL` to the URL
+  of a separately deployed other-mode dashboard; this is a link, not a database
+  or mode switch within the same instance. Do not share demo and live storage.
+  `GET /api/dashboard/data` reports `mode.demo` and `mode.switchUrl` (null if
+  unconfigured), independently of browser input. Legacy campaigns and queued
+  messages are archived rather than replayed.
 - **Storage:** `/api/dashboard/data` reads practices, doctors and map metadata
   from the database, and `/api/dashboard/offices/{id}/status` updates a practice.
-  `/api/dashboard/state` stores the shared dashboard simulation (including
-  reports, incidents, requests and surveys); `/api/dashboard/reset` restores
-  its initial state and practice statuses without resetting mobile messages.
+  `/api/dashboard/state` stores the shared dashboard state (including reports,
+  incidents, requests and surveys); `/api/dashboard/reset` restores its initial
+  state and practice statuses without resetting mobile messages.
   The snapshot-based dashboard is for a single active editor; simultaneous
   editors can overwrite each other's changes. An unsuccessful save is shown
   in the dashboard. Browser-local dashboard data from older versions is ignored.
@@ -45,57 +55,48 @@ Java 21+). Deep link to the crisis map: `/#live`. The original client mockup is 
   `compose.js` (send message / status request), `stats.js` (statistics),
   `api.js` (backend bridge), `dashboard-loader.js` (database-backed startup),
   `v2/` (KVB theme, navigation, command palette).
-- **Needs internet** for map tiles, fonts and the MapLibre library (pinned with
-  SRI hashes). No authentication yet: synthetic data and trusted networks only.
+- **Access:** Staff endpoints require configured Basic credentials. Practice
+  endpoints require a device Bearer token. Staff writes require
+  `X-Requested-With: XMLHttpRequest`; browser Origin, when supplied, must match
+  the backend origin. Use HTTPS outside local demos and configure trusted proxy
+  forwarding as needed. Map tiles, fonts and MapLibre require internet access.
 
 ## Local Docker demo
 
-This runs the existing container image and a local PostgreSQL database without
-Azure. It requires Docker with Compose and OpenSSL. The dashboard and API have
-no authentication: only use synthetic demo data. The API is bound to the local
-machine, and PostgreSQL has no published host port.
-
-From the repository root:
+This runs the default image with in-memory H2 and seeds synthetic data on each
+restart. It requires Docker with Compose. Set `STAFF_AUTH_USERNAME` and
+`STAFF_AUTH_PASSWORD` before starting; no staff credentials are configured by
+default. The API binds to the local machine by default.
 
 ```bash
 cd services/status-backend
-if [ ! -e .env ]; then
-  (umask 077; printf 'LOCAL_POSTGRES_PASSWORD=%s\n' "$(openssl rand -hex 24)" > .env)
-fi
 docker compose up --build -d
+curl -f http://localhost:8080/q/health/ready
 ```
 
-The generated `.env` is ignored by Git and is only for the local demo. Keep it
-private and do not replace it while reusing the database volume: PostgreSQL
-only uses the password during initial database creation. Never use real
-credentials or patient data in this setup.
+Never use real credentials or patient data in this setup.
 
-Open <http://localhost:8080/>. Check the service and API:
+Open <http://localhost:8080/> and sign in with the configured staff credentials.
+Check readiness:
 
 ```bash
 curl -f http://localhost:8080/q/health/ready
-curl -f http://localhost:8080/api/status
 ```
 
-The production-profile database is seeded at every backend start. **All
-previous demo data is deleted on restart**, even though the Docker volume
-remains. This includes mobile reports, messages and survey answers.
-The localhost-only Compose setup permits four-character passwords for the demo.
-Other deployments require at least ten characters by default. Short passwords
-are insecure; never enable this demo setting outside a trusted local environment.
-Stop containers without deleting data with `docker compose stop`; start them
-again with `docker compose up -d`. To remove the containers while retaining the
-volume, use `docker compose down`. Deleting the volume permanently deletes the
-demo data; do so only when that data is no longer needed.
+The demo database and its changes disappear on restart; each startup reloads
+the seed. Compose permits four-character passwords for the local demo. Other
+deployments require at least ten characters by default. Short passwords are
+insecure; never enable this demo setting outside a trusted local environment.
+Stop and start using `docker compose stop` and `docker compose up -d`, or remove
+the container with `docker compose down`.
 
 If port 8080 is already in use, set `LOCAL_HTTP_PORT` in `.env`, for example
 `LOCAL_HTTP_PORT=8081`, and use that port in the URLs above. This setup is
 localhost-only by default. To allow another device on a trusted network, set
 `LOCAL_HTTP_HOST` to this machine's network IP when starting Compose, e.g.
-`LOCAL_HTTP_HOST=192.168.1.20 docker compose up -d`. This exposes the
-unauthenticated dashboard and API, including short demo passwords, to that
-network. Never use real data or expose this setup to the public internet. A
-backend restart resets all demo data, including accounts.
+`LOCAL_HTTP_HOST=192.168.1.20 docker compose up -d`. This exposes the dashboard
+and API, including short demo passwords, to that network over unencrypted HTTP.
+Never use real data or expose this setup to the public internet.
 
 ## Local development
 
@@ -106,12 +107,78 @@ cd services/status-backend
 
 Open `http://localhost:8080`.
 
-Run tests:
+Java 21+, Node.js 20+ and npm are required. The Maven build generates the
+server interfaces and operator client from both contracts. Run backend and
+operator regression tests:
 
 ```bash
 cd services/status-backend
 ./mvnw test
+npm ci
+node --test src/test/js/dashboard.test.js src/test/js/dashboard-mode.test.js src/test/js/dashboard-operator.test.js
 ```
 
-The dev and test profiles use an in-memory H2 database and do not require
-Docker. All profiles reset their data on restart.
+The Flyway tests use an isolated PostgreSQL container when Docker is available;
+they are skipped when Docker is unavailable. Dev and test application data uses
+in-memory H2 and resets on restart; production PostgreSQL data does not.
+
+## Packaged demo and production builds
+
+Quarkus fixes the database kind at build time. Do not switch a built image
+between demo and prod by changing only `QUARKUS_PROFILE`: build a separate
+artifact for each. Startup requires exactly one compatible runtime profile and
+checks the build profile and database URL before Hibernate starts. The demo
+accepts only in-memory H2; production accepts only PostgreSQL, validates the
+schema, disables SQL seed loading and applies non-destructive Flyway settings.
+Unsafe production overrides and build-time configuration mismatches fail at
+startup.
+
+```bash
+cd services/status-backend
+# Default demo: in-memory, seeded afresh at every process start
+./mvnw package -DskipTests
+java -jar target/quarkus-app/quarkus-run.jar
+
+# Production: PostgreSQL; set DB_URL, DB_USERNAME, DB_PASSWORD and staff credentials
+./mvnw package -DskipTests -Dquarkus.profile=prod
+java -jar target/quarkus-app/quarkus-run.jar
+
+# Production image (run from the repository root; default Docker build is demo)
+cd ../..
+docker build -f services/status-backend/Dockerfile --build-arg QUARKUS_BUILD_PROFILE=prod -t plan_b:prod .
+docker run --rm -p 127.0.0.1:8080:8080 --env DB_URL --env DB_USERNAME \
+  --env DB_PASSWORD --env STAFF_AUTH_USERNAME --env STAFF_AUTH_PASSWORD plan_b:prod
+```
+
+Production runs Flyway and Hibernate schema validation, never demo SQL or
+automatic baselining. PostgreSQL must be reachable from the container, and its
+credentials and staff credentials must be supplied securely. Back up and plan a
+data-preserving migration for any existing nonempty schema without Flyway
+history. Do not enable the short-password demo option in production.
+
+## HTTPS
+
+For direct TLS termination in Quarkus, mount a trusted PEM certificate and its
+private key, then set these runtime environment variables:
+
+```bash
+export QUARKUS_HTTP_INSECURE_REQUESTS=disabled
+export QUARKUS_HTTP_SSL_CERTIFICATE_FILES=/path/to/server.crt
+export QUARKUS_HTTP_SSL_CERTIFICATE_KEY_FILES=/path/to/server.key
+export QUARKUS_HTTP_SSL_PORT=8443
+```
+
+Quarkus serves HTTPS on port 8443 and does not open its HTTP listener. The
+private key must be supplied securely and never committed. Without a usable
+certificate and key, this configuration fails to start. Local demos keep the
+default HTTP setup. The practice app has a separate build-time
+`--dart-define=REQUIRE_HTTPS=true` option; see the
+[app instructions](../../mobil/app/README.md#2-connect-it-to-the-dashboard--backend).
+
+With TLS terminated by a reverse proxy instead, require HTTPS at the ingress,
+restrict access to the backend's internal HTTP port, and do not disable the
+internal HTTP listener needed by the proxy and health probes. Configure proxy
+forwarding only for verified trusted proxy addresses. A redirect from an HTTP
+request cannot protect credentials already sent in that request; clients must
+start with HTTPS. The proxy-to-backend hop remains unencrypted unless separately
+protected.

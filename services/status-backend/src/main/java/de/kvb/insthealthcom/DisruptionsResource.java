@@ -15,7 +15,7 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
- * Server-stored disruptions (contracts/openapi.yaml, tag disruptions). Every change also writes the practice status line
+ * Server-stored disruptions (practice and operator OpenAPI contracts). Every change also writes the practice status line
  * the app wrote before ("Störung: …" / "Störung behoben: …"), so the dashboard's status-based views keep working.
  */
 public class DisruptionsResource implements DisruptionsApi {
@@ -38,7 +38,7 @@ public class DisruptionsResource implements DisruptionsApi {
 
     @Override
     @Transactional
-    public Response reportDisruption(String header, ReportDisruptionRequest req) {
+    public Response reportDisruption(ReportDisruptionRequest req, String header) {
         String practice = Input.practiceHeader(header);
         String clientId = Input.text(req.getClientId(), "clientId", 80, false);
         if (clientId != null) {

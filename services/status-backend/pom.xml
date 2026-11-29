@@ -14,6 +14,8 @@
         <quarkus.platform.artifact-id>quarkus-bom</quarkus.platform.artifact-id>
         <quarkus.platform.group-id>io.quarkus.platform</quarkus.platform.group-id>
         <quarkus.platform.version>3.40.1.2</quarkus.platform.version>
+        <!-- Quarkus db-kind is fixed at build time; override for a production build. -->
+        <quarkus.profile>demo</quarkus.profile>
         <skipITs>true</skipITs>
         <surefire-plugin.version>3.5.6</surefire-plugin.version>
     </properties>
@@ -61,6 +63,14 @@
         </dependency>
         <dependency>
             <groupId>io.quarkus</groupId>
+            <artifactId>quarkus-flyway</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-database-postgresql</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.quarkus</groupId>
             <artifactId>quarkus-arc</artifactId>
         </dependency>
         <dependency>
@@ -81,40 +91,78 @@
             <artifactId>rest-assured</artifactId>
             <scope>test</scope>
         </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers</artifactId>
+            <version>1.21.4</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>postgresql</artifactId>
+            <version>1.21.4</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <version>1.21.4</version>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <build>
+        <resources>
+            <resource>
+                <directory>src/main/resources</directory>
+                <excludes><exclude>build-profile.properties</exclude></excludes>
+            </resource>
+            <resource>
+                <directory>src/main/resources</directory>
+                <filtering>true</filtering>
+                <includes><include>build-profile.properties</include></includes>
+            </resource>
+        </resources>
         <plugins>
+            <plugin>
+                <artifactId>maven-resources-plugin</artifactId>
+                <configuration><overwrite>true</overwrite></configuration>
+            </plugin>
             <plugin>
                 <groupId>${quarkus.platform.group-id}</groupId>
                 <artifactId>quarkus-maven-plugin</artifactId>
                 <version>${quarkus.platform.version}</version>
                 <extensions>true</extensions>
             </plugin>
-            <!-- Manual step, output is committed (the Docker context cannot see ../../contracts):
-                 ./mvnw openapi-generator:generate@api -->
+            <!-- The server interfaces are generated from both public contracts. -->
             <plugin>
                 <groupId>org.openapitools</groupId>
                 <artifactId>openapi-generator-maven-plugin</artifactId>
                 <version>7.28.0</version>
                 <executions>
                     <execution>
-                        <id>api</id>
-                        <phase>none</phase>
-                        <goals>
-                            <goal>generate</goal>
-                        </goals>
+                        <id>server-api</id>
+                        <phase>generate-sources</phase>
+                        <goals><goal>generate</goal></goals>
                         <configuration>
-                            <inputSpec>${project.basedir}/../../contracts/openapi.yaml</inputSpec>
+                            <inputSpec>${project.build.directory}/generated-contracts/server.json</inputSpec>
                             <generatorName>jaxrs-spec</generatorName>
-                            <output>${project.basedir}</output>
+                            <output>${project.build.directory}/generated-sources/openapi</output>
                             <apiPackage>de.kvb.insthealthcom.api</apiPackage>
                             <modelPackage>de.kvb.insthealthcom.api.model</modelPackage>
                             <generateSupportingFiles>false</generateSupportingFiles>
+                            <generateApiTests>false</generateApiTests>
+                            <generateModelTests>false</generateModelTests>
+                            <generateApiDocumentation>false</generateApiDocumentation>
+                            <generateModelDocumentation>false</generateModelDocumentation>
                             <typeMappings>
                                 <typeMapping>DateTime=java.time.Instant</typeMapping>
                                 <typeMapping>OffsetDateTime=java.time.Instant</typeMapping>
                             </typeMappings>
+                            <schemaMappings>
+                                <schemaMapping>DashboardState=com.fasterxml.jackson.databind.node.ObjectNode</schemaMapping>
+                                <schemaMapping>DashboardStatusUpdate=de.kvb.insthealthcom.DashboardResource.StatusUpdate</schemaMapping>
+                            </schemaMappings>
                             <configOptions>
                                 <sourceFolder>src/main/java</sourceFolder>
                                 <interfaceOnly>true</interfaceOnly>
@@ -123,9 +171,71 @@
                                 <useTags>true</useTags>
                                 <dateLibrary>java8</dateLibrary>
                                 <openApiNullable>false</openApiNullable>
+                                <implicitHeadersRegex>X-Requested-With</implicitHeadersRegex>
                                 <useSwaggerAnnotations>false</useSwaggerAnnotations>
                                 <hideGenerationTimestamp>true</hideGenerationTimestamp>
                             </configOptions>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-dependency-plugin</artifactId>
+                <version>3.9.0</version>
+                <executions>
+                    <execution>
+                        <id>operator-generator</id>
+                        <phase>generate-resources</phase>
+                        <goals><goal>copy</goal></goals>
+                        <configuration>
+                            <artifactItems><artifactItem>
+                                <groupId>org.openapitools</groupId>
+                                <artifactId>openapi-generator-cli</artifactId>
+                                <version>7.28.0</version>
+                                <outputDirectory>${project.build.directory}/tools</outputDirectory>
+                                <destFileName>openapi-generator-cli.jar</destFileName>
+                            </artifactItem></artifactItems>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>exec-maven-plugin</artifactId>
+                <version>3.5.0</version>
+                <executions>
+                    <execution>
+                        <id>install-operator-build</id>
+                        <phase>initialize</phase>
+                        <goals><goal>exec</goal></goals>
+                        <configuration>
+                            <workingDirectory>${project.basedir}/../operator-client</workingDirectory>
+                            <executable>npm</executable>
+                            <arguments><argument>ci</argument><argument>--no-audit</argument><argument>--no-fund</argument></arguments>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>merge-public-contracts</id>
+                        <phase>initialize</phase>
+                        <goals><goal>exec</goal></goals>
+                        <configuration>
+                            <workingDirectory>${project.basedir}/../operator-client</workingDirectory>
+                            <executable>node</executable>
+                            <arguments><argument>merge-server-contracts.mjs</argument><argument>${project.build.directory}/generated-contracts/server.json</argument></arguments>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>build-operator-client</id>
+                        <phase>generate-resources</phase>
+                        <goals><goal>exec</goal></goals>
+                        <configuration>
+                            <workingDirectory>${project.basedir}/../operator-client</workingDirectory>
+                            <executable>npm</executable>
+                            <arguments><argument>run</argument><argument>build</argument></arguments>
+                            <environmentVariables>
+                                <OPENAPI_GENERATOR_JAR>${project.build.directory}/tools/openapi-generator-cli.jar</OPENAPI_GENERATOR_JAR>
+                            </environmentVariables>
                         </configuration>
                     </execution>
                 </executions>

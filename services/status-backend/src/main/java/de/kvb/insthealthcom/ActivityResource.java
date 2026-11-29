@@ -15,7 +15,7 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
- * Reachability and history per practice login (contracts/openapi.yaml, tag activity). Everything is derived from
+ * Reachability and history per practice login (operator OpenAPI contract, tag activity). Everything is derived from
  * rows that already exist (tokens, statuses, disruptions, messages, answers, notes) plus {@link OfflinePeriod}.
  * shortcut: computed per request over all rows; fine for hundreds of logins, add aggregates when it grows.
  */

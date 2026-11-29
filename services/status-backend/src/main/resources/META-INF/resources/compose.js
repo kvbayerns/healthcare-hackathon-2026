@@ -102,9 +102,9 @@ function appReach(a) {
   if (!all.length) return '';
   const hit = new Set([...a.names, ...a.offices.map(o => window.CCAPI?.nameFor(o.id)).filter(Boolean)]);
   const yes = all.filter(n => hit.has(n)), no = all.filter(n => !hit.has(n));
-  return `<div class="cm-reach"><span class="cm-l">${T('Phones with the app', 'Smartphones mit App')}</span>
-    ${yes.length ? `<p class="cm-app">${T('Receives it', 'Erhält es')}: ${yes.map(esc).join(', ')}</p>` : ''}
-    ${no.length ? `<p class="cm-miss">${T('Not reached', 'Nicht erreicht')}: ${no.map(esc).join(', ')} <button type="button" class="link" data-cm="addApps">${T('Add all app practices', 'Alle App-Praxen hinzufügen')}</button></p>` : ''}</div>`;
+  return `<div class="cm-reach"><span class="cm-l">${demoMode()?T('Known app names and demo links', 'Bekannte App-Namen und Demo-Verknüpfungen'):T('Known app names', 'Bekannte App-Namen')}</span>
+    ${yes.length ? `<p class="cm-app">${T('Selected', 'Ausgewählt')}: ${yes.map(esc).join(', ')}</p>` : ''}
+    ${no.length ? `<p class="cm-miss">${T('Not selected', 'Nicht ausgewählt')}: ${no.map(esc).join(', ')} <button type="button" class="link" data-cm="addApps">${T('Add all app practices', 'Alle App-Praxen hinzufügen')}</button></p>` : ''}</div>`;
 }
 function pickerHtml() {
   const res = search(f.q);
@@ -198,13 +198,8 @@ document.addEventListener('submit', async e => {
   if (!a.offices.length && !a.names.length) return;
   $('modal').close();
   const body = f.kind === 'message' || f.kind === 'request' ? { body: text } : { question: text };
-  if (a.offices.length) {
-    CC.campaign(f.kind, a.inc || null, a.offices, { title, place: a.label, target: a.target, extraNames: a.names, ...body });
-    go(f.kind === 'request' ? 'requests' : 'messages');
-  } else { // only app practices without a map location: nothing to simulate, send straight to the backend
-    try { await window.CCAPI.sendDirect(f.kind, { title: f.kind === 'message' ? title : text, body: f.kind === 'message' ? text : a.label }, a.names); notify(T('Sent to the practice app.', 'An die Praxis-App gesendet.')); }
-    catch { notify(T('Backend not reachable. Nothing was sent.', 'Backend nicht erreichbar. Nichts gesendet.')); }
-  }
+  CC.campaign(f.kind, a.inc || null, a.offices, { title, place: a.label, target: a.target, extraNames: a.names, ...body });
+  go(f.kind === 'request' ? 'requests' : 'messages');
 });
 $('modal').addEventListener('close', () => $('modal').classList.remove('cm-wide'));
 })();

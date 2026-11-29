@@ -13,7 +13,7 @@ import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
 
-/** Paths and request constraints come from contracts/openapi.yaml via {@link StatusApi}. */
+/** Paths and request constraints come from both OpenAPI contracts via {@link StatusApi}. */
 public class StatusResource implements StatusApi {
 
     @Context
@@ -35,10 +35,8 @@ public class StatusResource implements StatusApi {
     @Transactional
     public Response createStatus(CreateStatusRequest request) {
         PracticeStatus entity = new PracticeStatus();
-        // With a login token PracticeAuthFilter has set X-Practice-Name: the token, not the body, decides the practice (G2).
-        entity.practiceName = headers.getHeaderString("Authorization") != null
-                ? Input.practiceHeader(headers.getHeaderString("X-Practice-Name"))
-                : Input.text(request.getPracticeName(), "practiceName", Input.NAME_MAX, true);
+        // The authentication filter replaces this header with the validated token's practice.
+        entity.practiceName = Input.practiceHeader(headers.getHeaderString("X-Practice-Name"));
         entity.status = request.getStatus().toString();
         entity.message = Input.text(request.getMessage(), "message", 255, false); // column is VARCHAR(255)
         entity.updatedAt = Instant.now();

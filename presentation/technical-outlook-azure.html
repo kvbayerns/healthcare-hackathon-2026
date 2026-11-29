@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>CrisisConnect — Technical outlook: Azure deployment</title>
+<title>Plan B — Technical outlook: Azure deployment</title>
 <style>
 :root{
   --bg:#01080f; --panel:#021222; --panel2:#06203a; --line:rgba(100,195,204,.22);
@@ -106,7 +106,7 @@ body.shownotes #notes{display:block}
 
 <!-- 1 · Title -->
 <section class="slide title" data-title="Title">
-  <p class="kicker">CrisisConnect · Technical outlook</p>
+  <p class="kicker">Plan B · Technical outlook</p>
   <h1>From hackathon demo to production-ready on Azure</h1>
   <p class="lead">Which deployment options do we have, and which path should we take to reach all Bavarian practices?</p>
   <div class="badge-row">
@@ -151,7 +151,7 @@ body.shownotes #notes{display:block}
       </ul>
     </div>
   </div>
-  <div class="foot"><span>CrisisConnect · Technical outlook</span><span>2 / 6</span></div>
+  <div class="foot"><span>Plan B · Technical outlook</span><span>2 / 6</span></div>
   <aside class="notes">Stress that the pipeline and container are reusable. What we lack is application hardening: authentication, real database migrations, and multi-instance safety. Today's drop-and-create strategy is a demo feature that must go before more than one replica can run.</aside>
 </section>
 
@@ -181,7 +181,7 @@ body.shownotes #notes{display:block}
         <td><span class="pill p-red">Poor fit</span><small>use only for side tasks</small></td></tr>
     </tbody>
   </table>
-  <div class="foot"><span>CrisisConnect · Technical outlook</span><span>3 / 6</span></div>
+  <div class="foot"><span>Plan B · Technical outlook</span><span>3 / 6</span></div>
   <aside class="notes">Container Apps gives us the best ratio of control to operational effort for a small team. App Service is a fair alternative if KVB IT already runs it. AKS only pays off with a platform team. Functions would force a rewrite, though they can handle side jobs such as scheduled reports.</aside>
 </section>
 
@@ -200,7 +200,7 @@ body.shownotes #notes{display:block}
       <tr><td>Operations</td><td>Log Analytics</td><td>Application Insights, alerts, Bicep (IaC), staging env</td><td>SLOs, runbooks, DR drill, load test for a region-wide alert</td></tr>
     </tbody>
   </table>
-  <div class="foot"><span>CrisisConnect · Technical outlook</span><span>4 / 6</span></div>
+  <div class="foot"><span>Plan B · Technical outlook</span><span>4 / 6</span></div>
   <aside class="notes">Read it by column. Pilot is about trust: identity, secrets and migrations. Production is about resilience: zones, WAF, tested recovery. The decisive load case is a crisis, when thousands of practices answer within minutes.</aside>
 </section>
 
@@ -277,7 +277,7 @@ body.shownotes #notes{display:block}
       <text class="t2" x="1540" y="625" text-anchor="middle" style="font-size:17px">pipeline and infrastructure as code</text>
     </g>
   </svg>
-  <div class="foot"><span>CrisisConnect · Technical outlook</span><span>5 / 6</span></div>
+  <div class="foot"><span>Plan B · Technical outlook</span><span>5 / 6</span></div>
   <aside class="notes">Traffic enters through Front Door with a WAF, reaches at least two backend replicas in a zone-redundant Container Apps environment, and talks to PostgreSQL over a private endpoint. The practice app today fetches messages from the backend; push notifications and live updates are optional extensions we would evaluate in the pilot, because a crisis message should arrive without the practice polling.</aside>
 </section>
 
@@ -303,7 +303,7 @@ body.shownotes #notes{display:block}
       </ul>
     </div>
   </div>
-  <div class="foot"><span>CrisisConnect · Technical outlook</span><span>6 / 6</span></div>
+  <div class="foot"><span>Plan B · Technical outlook</span><span>6 / 6</span></div>
   <aside class="notes">Close with the recommendation and the four steps in order. The open questions are the ones we need from KV Bayern to size the production setup. Note: the system holds no patient data, but practice and contact data are still personal data under GDPR.</aside>
 </section>
 

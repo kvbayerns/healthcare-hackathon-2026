@@ -22,7 +22,7 @@ function kpis(a, docs) {
     ${tile(`${pct(a.available, a.total)}%`, T('Available', 'Verfügbar'), `${fmt(a.available)} ${T('practices', 'Praxen')}`, 'good')}
     ${tile(fmt(a.unavailable), T('Not available', 'Nicht verfügbar'), `${pct(a.unavailable, a.total)}% ${T('of practices', 'der Praxen')}`, 'crit')}
     ${tile(fmt(a.unknown), T('Unknown', 'Unbekannt'), T(`no report for ≥ ${state.threshold} h`, `keine Meldung seit ≥ ${state.threshold} h`))}
-    ${tile(fmt(docs), T('Doctors', 'Ärzte'), T('fictional register', 'fiktives Register'))}</div>`;
+    ${tile(fmt(docs), T('Doctors', 'Ärzte'), demoMode()?T('fictional register', 'fiktives Register'):T('register', 'Register'))}</div>`;
 }
 function regionChart(view) {
   const rows = BAVARIA.regions.map((r, i) => [i, aggregate(view.filter(o => grp(o) === i))]).filter(r => r[1].total);
@@ -60,7 +60,7 @@ function commsChart() {
   const steps = [[T('Targeted', 'Adressiert'), p.total], [T('Responded', 'Geantwortet'), p.n], [T('Can work', 'Arbeitsfähig'), av]];
   const s = state.surveys[0], z = s && surveyStats(s), opts = s ? surveyOptions().concat([{ key: 'pending', label: T('No response', 'Keine Antwort'), color: '#929ba7' }]) : [];
   return `<section class="card"><div class="viz-h"><h2>${T('Latest status request', 'Letzte Statusabfrage')}</h2><span class="tiny muted">${esc(state.lang === 'de' && r.titleDE ? r.titleDE : r.title)}</span></div>
-    <div class="viz-rows">${steps.map(([l, v], i) => `<div class="viz-row"><span class="viz-name">${l}</span><span class="viz-track"><i class="viz-bar viz-step${i}" style="width:${pct(v, p.total)}%" ${tip(l, `${fmt(v)} ${T('doctors', 'Ärzte')} · ${pct(v, p.total)}%`)}></i></span><span class="viz-val"><b>${fmt(v)}</b></span></div>`).join('')}</div>
+    <div class="viz-rows">${steps.map(([l, v], i) => `<div class="viz-row"><span class="viz-name">${l}</span><span class="viz-track"><i class="viz-bar viz-step${i}" style="width:${pct(v, p.total)}%" ${tip(l, `${fmt(v)} ${T('practices', 'Praxen')} · ${pct(v, p.total)}%`)}></i></span><span class="viz-val"><b>${fmt(v)}</b></span></div>`).join('')}</div>
     ${s ? `<div class="viz-h" style="margin-top:18px"><h2>${T('Latest survey', 'Letzte Umfrage')}</h2><span class="tiny muted">${esc(state.lang === 'de' && s.questionDE ? s.questionDE : s.question)}</span></div>
     <span class="viz-stack tall">${opts.map(o => { const v = o.key === 'pending' ? z.pending : z.c[o.key]; return v ? `<i class="viz-seg" style="flex-grow:${v};background:${o.color}" ${tip(o.label, `${fmt(v)} · ${pct(v, z.total)}%`)}></i>` : ''; }).join('')}</span>
     <div class="viz-legend">${opts.map(o => { const v = o.key === 'pending' ? z.pending : z.c[o.key]; return `<span><i class="viz-sw" style="background:${o.color}"></i>${o.label} <b>${pct(v, z.total)}%</b></span>`; }).join('')}</div>` : ''}</section>`;

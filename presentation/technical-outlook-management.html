@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>CrisisConnect — Technical outlook (management)</title>
+<title>Plan B — Technical outlook (management)</title>
 <style>
 :root{
   --bg:#01080f; --panel:#021222; --panel2:#06203a; --line:rgba(100,195,204,.22);
@@ -130,7 +130,7 @@ body.shownotes #notes{display:block}
 
 <!-- 1 · Promise -->
 <section class="slide" data-title="Promise">
-  <p class="kicker">CrisisConnect · Technical outlook</p>
+  <p class="kicker">Plan B · Technical outlook</p>
   <h1 style="font-size:80px;max-width:1600px">Cheap every day.<br>Ready when it matters.</h1>
   <p class="lead" style="margin-bottom:10px">A crisis service is idle most of the time and critical on the worst day. The cloud fits exactly that pattern.</p>
   <div class="cards3">
@@ -181,7 +181,7 @@ body.shownotes #notes{display:block}
       <div class="pt fixed"><b>One small fixed cost</b><span>The database that keeps the data safe always runs.</span></div>
     </div>
   </div>
-  <div class="foot"><span>CrisisConnect · Technical outlook</span><span>2 / 3</span></div>
+  <div class="foot"><span>Plan B · Technical outlook</span><span>2 / 3</span></div>
   <aside class="notes">The amber line is the classic approach: buy for the peak, pay all year. The blue area is what we pay in the cloud. The only constant cost is the database. We deliberately show no euro figures here; we can add an estimate once KV Bayern defines the expected number of practices and message volume.</aside>
 </section>
 
@@ -250,7 +250,7 @@ body.shownotes #notes{display:block}
       </div>
     </div>
   </div>
-  <div class="foot"><span>CrisisConnect · Technical outlook</span><span>3 / 3</span></div>
+  <div class="foot"><span>Plan B · Technical outlook</span><span>3 / 3</span></div>
   <aside class="notes">The map is stylised. Region A is the active region, here hit by a natural disaster; Region B is a prepared standby in another EU country, for example in the Netherlands or Spain, to be confirmed with KV Bayern's data protection officer. Warm standby means the data copy runs continuously while the service in Region B sleeps and wakes up on demand. Traffic is redirected automatically; promoting the data copy is a deliberate confirmation by the on-call team. The 15 minutes and the few minutes of data at risk are planning assumptions, not measured values; we confirm them in a failover drill during the pilot. Building blocks, available at every major provider: a global traffic manager with health checks, a cross-region database replica, and a serverless container platform (on Azure: Front Door, PostgreSQL replica, Container Apps). Practices keep their existing smartphones and the same app; they only talk to one permanent address.</aside>
 </section>
 

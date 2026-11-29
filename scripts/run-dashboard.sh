@@ -23,7 +23,7 @@ if [ "${1:-}" = "--share" ]; then
   host=0.0.0.0
   ip=$(ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null || hostname -I 2>/dev/null | awk '{print $1}' || true)
   echo "Sharing on your network. Teammates open: http://${ip:-<your-ip>}:8080/"
-  echo "No login on this demo: only share on a network you trust."
+  echo "Only share on a trusted network; HTTP does not protect credentials."
 fi
 echo "Starting… first run downloads dependencies (a few minutes). Then open http://localhost:8080/"
 exec ./mvnw quarkus:dev -Dquarkus.http.host="$host"

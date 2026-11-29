@@ -8,13 +8,22 @@ Backend umsetzen. App: Seong/Leon. Backend + KVB-Dashboard: anderes Team.
 - **Nur die KVB sieht alle Praxen.** Eine Praxis kommuniziert nur mit der KVB
   und hat keinen Zugriff auf Daten anderer Praxen.
 - Deshalb getrennte Pfade:
-  - `/api/status`, `/api/kvb/...`: nur KVB-Dashboard
-  - `/api/practice/...`: nur Praxis-App
+  - `GET /api/status`, `/api/kvb/...`, `/api/dashboard/...`: nur KVB-Personal
+  - `POST /api/status`, `/api/practice/...`: nur Praxis-App
 - Die App ruft **nie** `GET /api/status` auf.
-- **Authentifizierung kommt später.** Bis dahin identifiziert sich die Praxis
-  über `practiceName` bzw. den Header `X-Practice-Name` (URL-kodiert).
-  Das ist bewusst unsicher (Name kann gefälscht werden) und wird durch ein
-  Token ersetzt; dann prüft der Server die Rolle (KVB oder Praxis) pro Pfad.
+- Praxisaufrufe benötigen `Authorization: Bearer <Token>` aus `/auth/login`.
+  Der Server leitet die Praxis ausschließlich aus dem gültigen Token ab;
+  `X-Practice-Name` und `practiceName` im Status-Body bestimmen keine Identität.
+  Fehlendes, ungültiges, widerrufenes oder gesperrtes Token → `401`.
+- KVB-Aufrufe benötigen eigene HTTP-Basic-Zugangsdaten; Praxis-Tokens gelten nicht
+  für KVB, und KVB-Zugangsdaten nicht für Praxisaufrufe. Browser öffnen `/auth/staff`
+  für den Login-Dialog; nach erfolgreichem Login folgt ein Redirect zum Dashboard.
+  Ohne konfigurierte `staff.auth.username` und `staff.auth.password` (Umgebung:
+  `STAFF_AUTH_USERNAME`, `STAFF_AUTH_PASSWORD`) ist KVB-Zugriff gesperrt.
+- Ändernde KVB-Aufrufe benötigen `X-Requested-With: XMLHttpRequest` und bei gesetztem
+  `Origin` denselben Origin wie das Backend; Ablehnung → `403`. Swagger und manuelle
+  Clients müssen den Header ebenfalls setzen. Transport über HTTPS; hinter einem Proxy
+  muss die vertrauenswürdige Weiterleitung von Host und Schema konfiguriert sein.
 - Status-Werte überall gleich: `OPERATIONAL`, `LIMITED`, `CLOSED`.
   Keine Meldung = „unbekannt“, nie als geöffnet werten.
 - Zeitangaben ISO 8601 in UTC.
@@ -38,7 +47,7 @@ Alle Praxen, neueste zuerst.
 Die App ist fertig und nutzt bis dahin Demo-Nachrichten. Einschalten mit
 `--dart-define=MESSAGES_FROM_BACKEND=true`.
 
-### GET /api/practice/messages  (Header `X-Practice-Name`)
+### GET /api/practice/messages  (Bearer-Token)
 
 Nur Nachrichten, die die KVB an **diese** Praxis (oder an alle) geschickt hat.
 
@@ -60,7 +69,7 @@ Nur Nachrichten, die die KVB an **diese** Praxis (oder an alle) geschickt hat.
 - `options`: legt die KVB pro Abfrage fest
 - `answer`: Antwort **dieser** Praxis, `null` solange offen
 
-### POST /api/practice/messages/{id}/answers  (Header `X-Practice-Name`)
+### POST /api/practice/messages/{id}/answers  (Bearer-Token)
 
 ```json
 { "answer": "Geöffnet" }
@@ -114,12 +123,13 @@ keine feste Grundgesamtheit). Keine Antwort ist nie „geschlossen“.
 #### Ergänzungen an bestehenden Endpunkten
 
 - `POST /api/status`: `status` muss `OPERATIONAL`, `LIMITED` oder `CLOSED` sein, sonst `400`.
-  `practiceName` ≤ 200, `message` ≤ 255 Zeichen.
+  Das bisher erforderliche `practiceName`-Feld wird für die Identität ignoriert;
+  `message` höchstens 255 Zeichen.
 - `GET /api/status?since=2026-11-27T10:15:00Z`: nur neuere Meldungen (für Polling).
 - `POST /api/practice/messages/{id}/answers`: `answer` muss eine der `options` sein,
   sonst `400`. Fremde oder unbekannte Nachricht → `404`. `201` bei erster Antwort,
   `200` beim Ändern (eine Antwort pro Praxis).
-- Header `X-Practice-Name` fehlt oder ist kein gültiges URL-Encoding → `400`.
+- Fehlendes oder ungültiges Bearer-Token → `401`; ein Praxisname-Header wird ignoriert.
 
 #### So zeigt das Dashboard die Status an
 
@@ -142,10 +152,10 @@ eintragen. Später kommt der Standort aus dem Register.
 
 ### Nachrichten Praxis → KVB (neu, Stand 27.11.2026 nachmittags)
 
-Spezifiziert in `openapi.yaml` (Tag `notes`), implementiert in `NotesResource.java`, getestet in `NotesApiTest.java`.
+Spezifiziert in `practice-openapi.yaml` und `operator-openapi.yaml`, implementiert in `NotesResource.java`, getestet in `NotesApiTest.java`.
 
-- `POST /api/practice/notes` (Header `X-Practice-Name`), Body `{ "text": "…" }` (1–1000 Zeichen) → `201` mit der gespeicherten Nachricht.
-- `GET /api/practice/notes` (Header `X-Practice-Name`) → eigene gesendete Nachrichten, neueste zuerst, mit `read` (hat die KVB sie gelesen).
+- `POST /api/practice/notes` (Bearer-Token), Body `{ "text": "…" }` (1–1000 Zeichen) → `201` mit der gespeicherten Nachricht.
+- `GET /api/practice/notes` (Bearer-Token) → eigene gesendete Nachrichten, neueste zuerst, mit `read` (hat die KVB sie gelesen).
 - `GET /api/kvb/notes?since=…` ← nur Dashboard (Benachrichtigungsbereich).
 - `POST /api/kvb/notes/{id}/read` ← nur Dashboard → `204`.
 
@@ -162,14 +172,12 @@ der passenden Art; `Störung behoben: <Art>` entfernt ihn wieder.
   Folge fürs Backend: Status und Antworten gehören dem Account, also der
   Praxis. Hat ein Gerät eine Abfrage beantwortet, liefert `GET /api/practice/messages` die
   Antwort auch an alle anderen Geräte.
-- **Nächster Schritt: Sperren durch die KVB.** Login bleibt dauerhaft
-  gespeichert, deshalb muss das Backend bei **jedem** Aufruf prüfen, ob das
-  Token noch gültig ist. Vorschlag: `auth/login` bekommt zusätzlich
-  `deviceName`, das Backend vergibt ein Token **pro Gerät**. Die KVB kann dann
-  ein einzelnes Gerät oder die ganze Praxis sperren. Gesperrt → `401` auf
-  jeden Aufruf. **In der App umgesetzt:** Bekommt `GET /api/practice/messages`,
+- **Sperren durch die KVB:** `auth/login` vergibt ein Token pro Gerät.
+  Das Backend prüft bei jedem Praxisaufruf, ob das Token gültig und die Praxis
+  nicht gesperrt ist. Logout widerruft das Gerätetoken; eine Kontosperre widerruft
+  alle Gerätetokens. Gesperrt oder widerrufen → `401` auf jeden Praxisaufruf.
+  **In der App umgesetzt:** Bekommt `GET /api/practice/messages`,
   `POST .../answers` oder `POST /api/status` ein `401`, meldet sich die
   App sofort ab und zeigt auf dem Login: „Zugang … von der KVB gesperrt“.
-  Durch das Polling passiert das spätestens 5 Sekunden nach der Sperre.
 - **Später:** `GET areas` für die Karte, nur von der KVB freigegebene Areale
   mit Stufe `RED` oder `YELLOW`, ohne einzelne Praxen.

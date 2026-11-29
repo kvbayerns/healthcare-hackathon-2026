@@ -6,7 +6,8 @@
 # Local agent skills and architecture artifacts
 /.agents/
 /.archify/
-/.claude/skills/archify
+/.claude/
+/skills-lock.json
 /.zcode/skills/archify
 
 # Local secrets

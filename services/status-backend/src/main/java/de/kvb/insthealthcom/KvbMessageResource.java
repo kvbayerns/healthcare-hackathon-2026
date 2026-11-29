@@ -20,10 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * KVB dashboard side of contracts/openapi.yaml: send messages/surveys and read the answers.
- * shortcut: no authentication yet (contract: "Authentifizierung kommt später"); must be KVB-only once tokens exist.
- */
+/** Operator API: send messages/surveys and read the answers. */
 public class KvbMessageResource implements KvbApi {
 
     @Override

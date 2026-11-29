@@ -6,6 +6,15 @@ on:
       - main
     paths:
       - services/status-backend/**
+      - services/operator-client/**
+      - contracts/**
+      - .dockerignore
+  pull_request:
+    paths:
+      - services/status-backend/**
+      - services/operator-client/**
+      - contracts/**
+      - .dockerignore
 
 permissions:
   contents: read
@@ -23,4 +32,4 @@ jobs:
           docker build
           --file services/status-backend/Dockerfile
           --tag status-backend:ci
-          services/status-backend
+          .

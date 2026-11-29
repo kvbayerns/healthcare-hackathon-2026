@@ -5,7 +5,7 @@ import jakarta.ws.rs.BadRequestException;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 
-/** Shared validation for untrusted request input (the app and dashboard are not authenticated yet). */
+/** Shared validation for request input. */
 final class Input {
 
     static final int NAME_MAX = 200;
@@ -31,7 +31,7 @@ final class Input {
         return v;
     }
 
-    /** The app sends its practice name URL-encoded in X-Practice-Name (contracts/mobile-api.md). */
+    /** Decodes the authenticated practice identity supplied by the request filter. */
     static String practiceHeader(String raw) {
         if (raw == null || raw.isBlank()) {
             throw new BadRequestException("X-Practice-Name header is required");

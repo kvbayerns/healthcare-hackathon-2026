@@ -4,7 +4,7 @@
 #   ./scripts/run-app.sh <device>   e.g. a device id from `flutter devices`
 # Start the backend first: ./scripts/run-dashboard.sh
 set -euo pipefail
-cd "$(dirname "$0")/../CrisisConnect-App/apps/mobile"
+cd "$(dirname "$0")/../mobil/app"
 
 device="${1:-}"
 if [ -z "$device" ]; then

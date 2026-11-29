@@ -12,7 +12,7 @@ import java.util.HexFormat;
 /** Password hashing (PBKDF2-HMAC-SHA256, JDK only) and random secrets. */
 final class Passwords {
 
-    private static final int ITERATIONS = 210_000; // OWASP 2023 recommendation for PBKDF2-SHA256
+    private static final int ITERATIONS = 600_000; // OWASP recommendation for PBKDF2-HMAC-SHA256
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final String ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"; // no 0/o/1/l: easy to type on a phone
 
@@ -34,6 +34,12 @@ final class Passwords {
         byte[] expected = Base64.getDecoder().decode(p[3]);
         byte[] actual = derive(password, Base64.getDecoder().decode(p[2]), Integer.parseInt(p[1]));
         return MessageDigest.isEqual(expected, actual); // constant time
+    }
+
+    /** Only call for a hash already verified by {@link #matches(String, String)}. */
+    static boolean needsRehash(String verifiedHash) {
+        int end = verifiedHash.indexOf('$', 7);
+        return Integer.parseInt(verifiedHash, 7, end, 10) < ITERATIONS;
     }
 
     /** e.g. {@code kvb-7rx2-m9qt-4hzp}, about 60 bits. */

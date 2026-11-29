@@ -6,9 +6,11 @@ import de.kvb.insthealthcom.api.model.LoginRequest;
 import de.kvb.insthealthcom.api.model.LoginResponse;
 import io.vertx.core.http.HttpServerRequest;
 import jakarta.inject.Inject;
+import jakarta.persistence.LockModeType;
 import jakarta.transaction.Transactional;
 import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.Response;
+import org.jboss.logging.Logger;
 
 import java.time.Instant;
 import java.util.ArrayDeque;
@@ -17,13 +19,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** Practice login in the format of the Flutter app's HttpAuthService (contracts/openapi.yaml, tag auth). */
+/** Practice login in the format of the Flutter app's HttpAuthService (practice OpenAPI contract, tag auth). */
 public class AuthResource implements AuthApi {
 
+    private static final Logger LOG = Logger.getLogger(AuthResource.class);
     private static final int MAX_FAILS = 5;
     private static final long WINDOW_MS = 5 * 60_000;
     /** Brute-force brake per client address (in memory, resets on restart). */
-    private static final Map<String, Deque<Long>> FAILS = new ConcurrentHashMap<>();
+    static final Map<String, Deque<Long>> FAILS = new ConcurrentHashMap<>();
 
     @Context
     HttpServerRequest http;
@@ -36,6 +39,7 @@ public class AuthResource implements AuthApi {
     public Response login(LoginRequest req) {
         String ip = http.remoteAddress() == null ? "?" : http.remoteAddress().hostAddress();
         if (recentFails(ip) >= MAX_FAILS) {
+            LOG.warn("Practice login throttled");
             return Response.status(429).build();
         }
         String username = req.getUsername() == null ? "" : req.getUsername().strip().toLowerCase();
@@ -43,7 +47,16 @@ public class AuthResource implements AuthApi {
         boolean ok = account != null && req.getPassword() != null && Passwords.matches(req.getPassword(), account.passwordHash);
         if (!ok || account.blocked) {
             FAILS.computeIfAbsent(ip, k -> new ArrayDeque<>()).add(System.currentTimeMillis());
+            LOG.warn("Practice login rejected");
             return Response.status(Response.Status.UNAUTHORIZED).build();
+        }
+        if (Passwords.needsRehash(account.passwordHash)) {
+            String verifiedHash = account.passwordHash;
+            // Re-read under a write lock so migration does not overwrite a concurrent password reset or upgrade.
+            PracticeAccount.getEntityManager().refresh(account, LockModeType.PESSIMISTIC_WRITE);
+            if (!account.blocked && verifiedHash.equals(account.passwordHash)) {
+                account.passwordHash = Passwords.hash(req.getPassword());
+            }
         }
         FAILS.remove(ip);
         Presence.seen(account);
@@ -60,15 +73,15 @@ public class AuthResource implements AuthApi {
     }
 
     @Override
-    public Response me(String authorization) {
-        PracticeAccount account = tokens.accountFor(bearer(authorization));
+    public Response me() {
+        PracticeAccount account = tokens.accountFor(bearer(http.getHeader("Authorization")));
         return account == null ? Response.status(Response.Status.UNAUTHORIZED).build() : Response.ok(user(account)).build();
     }
 
     @Override
     @Transactional
-    public Response logout(String authorization) {
-        String token = bearer(authorization);
+    public Response logout() {
+        String token = bearer(http.getHeader("Authorization"));
         DeviceToken t = token == null ? null : DeviceToken.active(Passwords.sha256(token));
         if (t != null) {
             t.revokedAt = Instant.now();

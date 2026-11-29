@@ -1,15 +1,19 @@
 package de.kvb.insthealthcom;
 
 import io.quarkus.test.junit.QuarkusTest;
+import io.quarkus.test.junit.TestProfile;
 import io.restassured.http.ContentType;
 import org.junit.jupiter.api.Test;
 
 import static io.restassured.RestAssured.given;
+import static de.kvb.insthealthcom.TestRequests.staff;
+import static de.kvb.insthealthcom.TestRequests.practice;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.greaterThanOrEqualTo;
 import static org.hamcrest.Matchers.is;
 
 @QuarkusTest
+@TestProfile(TestSecurityProfile.class)
 class StatusResourceTest {
 
     @Test
@@ -18,7 +22,7 @@ class StatusResourceTest {
                 .when().get("/")
                 .then()
                 .statusCode(200)
-                .body(containsString("CrisisConnect · KVB"));
+                .body(containsString("Plan B · KVB"));
         given()
                 .when().get("/starter.html")
                 .then()
@@ -28,13 +32,13 @@ class StatusResourceTest {
 
     @Test
     void listsAndCreatesStatus() {
-        given()
+        staff()
                 .when().get("/api/status")
                 .then()
                 .statusCode(200)
                 .body("size()", greaterThanOrEqualTo(2));
 
-        given()
+        practice("Praxis Test (synthetic)")
                 .contentType(ContentType.JSON)
                 .body("""
                         {"practiceName":"Praxis Test (synthetic)","status":"CLOSED","message":"Flooded basement"}
@@ -48,7 +52,7 @@ class StatusResourceTest {
 
     @Test
     void rejectsMissingRequiredFields() {
-        given()
+        practice("Praxis Test (synthetic)")
                 .contentType(ContentType.JSON)
                 .body("""
                         {"practiceName":"","status":"OPERATIONAL"}

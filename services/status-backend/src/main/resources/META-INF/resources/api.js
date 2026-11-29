@@ -1,31 +1,20 @@
 // Bridge between the dashboard and the Quarkus backend (contracts/mobile-api.md).
 // Sends campaigns to the practice app and folds real status reports and answers back into the dashboard.
-// Without a backend (e.g. the page opened as a file) the dashboard keeps running as a simulation.
+// Dashboard state and operational API share the page origin; no simulation runs offline.
 (() => {
 'use strict';
 // shortcut: app practices are pinned to a dataset location by name until the KVB register supplies addresses.
 // Add more [name exactly as the app sends it, lon, lat] rows here; see contracts/mobile-api.md "Demo-Verknüpfung".
-const DEMO_LINKS = [ // demo test logins (CrisisConnect Praxis app accounts), one per city
+const DEMO_LINKS = [ // demo test logins (Plan B Praxis app accounts), one per city
   ['Praxis Dr. Huber', 12.0960, 49.0180], ['Praxis Dr. Müller', 11.5755, 48.1374], ['Praxis Dr. Schmidt', 13.4319, 48.5667],
   ['Praxis Dr. Weber', 12.1289, 47.8561], ['Praxis Dr. Fischer', 11.0775, 49.4527], ['Praxis Dr. Wagner', 9.9534, 49.7913]];
 const POLL_MS = 4000;
-// Backend address. Empty = the server this page came from. Set it with ?api=<host> or the connection badge,
-// so the dashboard also works when the backend runs on another machine. Same shorthand as the Flutter app:
-// "10.39.0.210" → "http://10.39.0.210:8080".
-function normalizeApi(input) {
-  let t = String(input || '').trim(); if (!t) return '';
-  const scheme = /^https?:\/\//.test(t); if (!scheme) t = `http://${t}`;
-  try { const u = new URL(t); if (!scheme && !u.port) u.port = '8080'; return u.origin; } catch { return null; }
-}
-const fromUrl = new URLSearchParams(location.search).get('api');
-if (fromUrl !== null) { const n = normalizeApi(fromUrl); if (n !== null) localStorage.setItem('cc-api', n); history.replaceState(null, '', location.pathname + location.hash); }
-const API = localStorage.getItem('cc-api') || '';
 const OPTIONS = { request: ['Geöffnet', 'Eingeschränkt', 'Geschlossen'], survey: ['Ja', 'Nein', 'Unklar'] };
 const TO_STATUS = { 'Geöffnet': 'available', 'Eingeschränkt': 'available', 'Geschlossen': 'unavailable', OPERATIONAL: 'available', LIMITED: 'available', CLOSED: 'unavailable' };
 const TO_SURVEY = { Ja: 'yes', Nein: 'no', Unklar: 'unaware' };
 
 const officeByName = new Map(), nameByOffice = new Map();
-for (const [name, lon, lat] of DEMO_LINKS) {
+for (const [name, lon, lat] of (BAVARIA.mode?.demo === true ? DEMO_LINKS : [])) {
   let best = 0, bd = Infinity;
   BAVARIA.offices.forEach((o, i) => { const d = (o[0] - lon) ** 2 + (o[1] - lat) ** 2; if (d < bd) { bd = d; best = i + 1; } });
   officeByName.set(name, best); nameByOffice.set(best, name);
@@ -35,7 +24,7 @@ const api = { online: false, busy: false };
 const since = () => state.apiSince || (state.apiSince = new Date(Date.now() - 864e5).toISOString());
 const localIso = iso => { const d = new Date(iso); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16); };
 const hhmm = iso => new Date(iso).toTimeString().slice(0, 5);
-// App disruption format (CrisisConnect-App/apps/mobile http_disruption_service.dart): "Störung: Stromausfall – note" / "Störung behoben: Stromausfall".
+// App disruption format (mobil/app http_disruption_service.dart): "Störung: Stromausfall – note" / "Störung behoben: Stromausfall".
 function disruption(msg) {
   const m = /^Störung( behoben)?: ([^–.]+?)(?:\.|\s+–\s+|$)(.*)$/s.exec(msg || '');
   return m ? { resolved: !!m[1], type: CC.typeByLabel(m[2].trim()) || 'other', label: m[2].trim(), note: m[3].trim() } : null;
@@ -50,11 +39,6 @@ function notifyKvb(item) {
   window.dispatchEvent(new CustomEvent('cc-inbox'));
 }
 
-async function call(method, path, body) {
-  const r = await fetch(API + path, { method, headers: { Accept: 'application/json', ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined, credentials: 'same-origin' });
-  if (!r.ok) throw Object.assign(new Error(`${method} ${path} → ${r.status}`), { status: r.status }); // has a status = server reachable
-  return r.status === 204 ? null : r.json();
-}
 const clip = (s, n) => { s = String(s ?? '').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
 
 // Called by crisis.js campaign(): kind = request | capacity | survey | message.
@@ -77,10 +61,8 @@ async function send(kind, rec, offices, target, extraNames = []) {
   await flushOutbox();
 }
 function deliverText(n, names) {
-  const app = names.filter(x => officeByName.has(x) || appNamesSafe().includes(x));
-  return `${T('Delivered to the practice app', 'An die Praxis-App zugestellt')}: ${fmt(n)} ${T('practices', 'Praxen')}${app.length ? ` (${T('incl.', 'inkl.')} ${app.slice(0, 4).join(', ')}${app.length > 4 ? ' …' : ''})` : ''}`;
+  return `${T('Accepted by backend for', 'Vom Backend angenommen für')}: ${fmt(n)} ${T('practices (app delivery not confirmed)', 'Praxen (App-Zustellung nicht bestätigt)')}`;
 }
-const appNamesSafe = () => state.ccAppNames || [];
 let flushing = false;
 async function flushOutbox() {
   if (flushing || !outbox().length) return;
@@ -89,20 +71,21 @@ async function flushOutbox() {
     while (outbox().length) {
       const job = outbox()[0];
       try {
-        const res = await call('POST', '/api/kvb/messages', job.body);
+        const res = await window.OperatorClient.createKvbMessage(job.body);
         const rec = [...state.requests, ...state.surveys, ...state.messages].find(r => r.id === job.recId);
-        if (rec) { rec.remote = res.id; rec.remoteKind = job.kind; rec.remoteGone = false; }
+        if (rec) { rec.remote = res.id; rec.remoteKind = job.kind; rec.remoteGone = false; rec.rejected = false; }
         CC.log(deliverText(job.body.recipients.length, job.body.recipients), '#1d6f78');
-        if (job.queuedNotice) notify(T('Queued message delivered to the apps.', 'Wartende Nachricht an die Apps zugestellt.'));
+        if (job.queuedNotice) notify(T('Queued message accepted by backend.', 'Wartende Nachricht vom Backend angenommen.'));
       } catch (e) {
-        if (e.status >= 400 && e.status < 500) { // the server answered "no": retrying would not help
+        if (e.status >= 400 && e.status < 500 && e.status !== 401) { // authorization can be renewed without discarding the job
+          const rec = [...state.requests, ...state.surveys, ...state.messages].find(r => r.id === job.recId); if (rec) rec.rejected = true;
           CC.log(`${T('Message rejected by the backend', 'Nachricht vom Backend abgelehnt')} (${e.status}): ${job.body.title}`, '#d94246');
           notify(T('The backend rejected the message. Nothing was delivered.', 'Das Backend hat die Nachricht abgelehnt. Nichts zugestellt.'));
         } else { // unreachable or server error: keep it and retry on the next poll
           if (!job.queuedNotice) {
             job.queuedNotice = true;
-            CC.log(T('Backend not reachable: message queued, it will be sent automatically', 'Backend nicht erreichbar: Nachricht wartet und wird automatisch gesendet'), '#e0a100');
-            notify(T('Backend offline: message queued and sent automatically when the connection is back.', 'Backend offline: Nachricht wartet und wird automatisch gesendet, sobald die Verbindung steht.'));
+            CC.log(T('Backend cannot accept message yet: queued for retry', 'Backend kann Nachricht noch nicht annehmen: wartet auf erneuten Versuch'), '#e0a100');
+            notify(T('Message queued; the backend could not accept it yet.', 'Nachricht vorgemerkt; das Backend konnte sie noch nicht annehmen.'));
           }
           save();
           break;
@@ -114,14 +97,14 @@ async function flushOutbox() {
 }
 
 function applyStatus(o, status, appName, at) {
-  reportOffice(o, TO_STATUS[status]);
+  if (!reportOffice(o, TO_STATUS[status], at)) return;
   state.overrides[o.id].limited = status === 'LIMITED' || status === 'Eingeschränkt';
   if (state.reports[0]) { state.reports[0].name = appName; state.reports[0].time = hhmm(at); }
   if (state.page === 'live') CC.flash([[CC.officeGeo(o), TO_STATUS[status] === 'available' ? CC.SCOL[0] : CC.SCOL[1]]]);
 }
 
 async function pollStatuses() {
-  const rows = await call('GET', `/api/status?since=${encodeURIComponent(since())}`);
+  const rows = await window.OperatorClient.listStatus(since());
   let changed = false;
   for (const r of rows.slice().reverse()) { // oldest first
     if (r.updatedAt > since()) state.apiSince = r.updatedAt;
@@ -143,12 +126,13 @@ async function pollStatuses() {
   return changed;
 }
 
+function idForAnswer(rec, name) { const id = officeByName.get(name); return id && rec.targets.includes(id) ? id : `name:${name}`; }
 async function pollAnswers() {
   let changed = false;
-  const recs = [...state.requests, ...state.surveys].filter(r => r.remote && r.remoteKind !== 'message' && !r.remoteGone).slice(-15);
+  const recs = [...state.requests, ...state.surveys].filter(r => r.remote && r.remoteKind !== 'message' && !r.remoteGone);
   for (const rec of recs) {
     let rep;
-    try { rep = await call('GET', `/api/kvb/messages/${encodeURIComponent(rec.remote)}/answers`); }
+    try { rep = await window.OperatorClient.getKvbMessageAnswers(rec.remote); }
     catch (e) {
       // The server no longer knows this message (e.g. database reset): skip it instead of taking the dashboard offline.
       if (e.status === 404) { rec.remoteGone = true; changed = true; continue; }
@@ -156,17 +140,17 @@ async function pollAnswers() {
     }
     rec.remoteAnswers = rec.remoteAnswers || {};
     for (const a of rep.answers) {
-      if (rec.remoteAnswers[a.practiceName] === a.answer) continue;
+      const previousTarget = idForAnswer(rec, a.practiceName);
+      if (rec.remoteAnswers[a.practiceName] === a.answer && (!rec.targets.includes(previousTarget) || rec.responses[previousTarget] === (rec.remoteKind === 'request' ? TO_STATUS[a.answer] : TO_SURVEY[a.answer]))) continue;
       rec.remoteAnswers[a.practiceName] = a.answer; changed = true;
       CC.log(`${a.practiceName} ${T('answered', 'antwortet')}: ${a.answer} · ${rec.title}`, '#1d6f78');
       notifyKvb({ key: `a${rec.remote}:${a.practiceName}:${a.answer}@${a.answeredAt}`, kind: 'answer', name: a.practiceName, text: `${a.answer} · ${rec.title}`, at: a.answeredAt });
       const id = officeByName.get(a.practiceName), o = id && officeById(id);
-      if (!o) continue;
-      const docs = new Set(CC.doctorsOf(id).map(d => d.id));
       const value = rec.remoteKind === 'request' ? TO_STATUS[a.answer] : TO_SURVEY[a.answer];
       if (!value) continue;
-      rec.targets.filter(t => docs.has(t)).forEach(t => { rec.responses[t] = value; });
-      if (rec.remoteKind === 'request') applyStatus(o, a.answer, a.practiceName, a.answeredAt);
+      const target = idForAnswer(rec, a.practiceName);
+      if (rec.targets.includes(target)) rec.responses[target] = value;
+      if (o && rec.remoteKind === 'request') applyStatus(o, a.answer, a.practiceName, a.answeredAt);
     }
   }
   return changed;
@@ -174,7 +158,7 @@ async function pollAnswers() {
 
 async function pollNotes() {
   const since = state.notesSince || new Date(Date.now() - 864e5).toISOString();
-  const rows = await call('GET', `/api/kvb/notes?since=${encodeURIComponent(since)}`);
+  const rows = await window.OperatorClient.listKvbNotes(since);
   for (const n of rows.slice().reverse()) {
     if (n.sentAt > (state.notesSince || '')) state.notesSince = n.sentAt;
     notifyKvb({ key: `n${n.id}@${n.sentAt}`, kind: 'note', remote: n.id, name: n.practiceName, text: n.text, at: n.sentAt });
@@ -185,21 +169,21 @@ async function pollNotes() {
 async function markRead(keys) {
   for (const x of inbox().filter(i => keys.includes(i.key) && !i.read)) {
     x.read = true;
-    if (x.kind === 'note' && api.online) call('POST', `/api/kvb/notes/${encodeURIComponent(x.remote)}/read`).catch(() => {});
+    if (x.kind === 'note' && api.online) window.OperatorClient.markKvbNoteRead(x.remote).catch(() => {});
   }
   save(); window.dispatchEvent(new CustomEvent('cc-inbox'));
 }
 // Messages to practices without a map location (e.g. an app practice found in the notification area).
 async function sendDirect(kind, text, names) {
   const survey = kind !== 'message';
-  const res = await call('POST', '/api/kvb/messages', { type: survey ? 'SURVEY' : 'INFO', title: clip(text.title, 120), body: clip(text.body, 2000),
+  const res = await window.OperatorClient.createKvbMessage({ type: survey ? 'SURVEY' : 'INFO', title: clip(text.title, 120), body: clip(text.body, 2000),
     options: survey ? OPTIONS[kind === 'request' ? 'request' : 'survey'] : [], recipients: names });
-  CC.log(`${T('Delivered to the practice app', 'An die Praxis-App zugestellt')}: ${names.join(', ')}`, '#1d6f78');
+  CC.log(`${T('Accepted by backend for', 'Vom Backend angenommen für')}: ${names.join(', ')} (${T('app delivery not confirmed', 'App-Zustellung nicht bestätigt')})`, '#1d6f78');
   return res;
 }
 // Server-stored disruptions (contracts: tag disruptions): link each proposal to its disruption so the KVB can close it (S3).
 async function pollDisruptions() {
-  const open = await call('GET', '/api/kvb/disruptions?state=open');
+  const open = await window.OperatorClient.listKvbDisruptions();
   let changed = false;
   for (const p of CC.proposals()) {
     const d = open.find(x => x.practiceName === p.name && (!p.type || x.kind === p.type));
@@ -209,7 +193,7 @@ async function pollDisruptions() {
   return changed;
 }
 async function closeDisruption(id) {
-  await call('POST', `/api/kvb/disruptions/${encodeURIComponent(id)}/resolve`);
+  await window.OperatorClient.resolveKvbDisruption(id);
   const list = CC.proposals(), i = list.findIndex(p => p.disruptionId === id);
   if (i >= 0) list.splice(i, 1);
   CC.log(T('Disruption closed by the KVB', 'Störung durch die KVB geschlossen'), '#24952b');
@@ -222,11 +206,10 @@ async function poll() {
     // Each part on its own: one failing call must not hide the others or flip the whole dashboard to "offline".
     const parts = await Promise.allSettled([pollStatuses(), pollAnswers(), pollNotes(), pollDisruptions()]);
     const failed = parts.filter(p => p.status === 'rejected').map(p => p.reason);
-    const unreachable = failed.length === parts.length && failed.every(e => !e.status); // no HTTP answer at all
-    if (unreachable) throw failed[0];
     api.error = failed.map(e => e.message).join(' · ');
-    if (failed.length) console.warn('[CrisisConnect] some backend calls failed:', api.error);
-    if (!api.online) { api.online = true; document.body.dataset.backend = 'online'; window.dispatchEvent(new CustomEvent('cc-conn')); }
+    if (failed.length) console.warn('[Plan B] some backend calls failed:', api.error);
+    const online = failed.length === 0;
+    if (api.online !== online || api.connectionError !== api.error) { api.online = online; api.connectionError = api.error; document.body.dataset.backend = online ? 'online' : 'offline'; window.dispatchEvent(new CustomEvent('cc-conn')); }
     flushOutbox();
     if (parts.some(p => p.value)) { save(); state.page === 'live' ? CC.refresh() : !$('modal').open && render(); }
   } catch (e) {
@@ -238,8 +221,7 @@ async function poll() {
 window.CCAPI = {
   queued: () => outbox().length,
   closeDisruption,
-  backend: () => API || location.origin, error: () => api.error,
-  setBackend(input) { const n = normalizeApi(input); if (n === null) return false; n && n !== location.origin ? localStorage.setItem('cc-api', n) : localStorage.removeItem('cc-api'); location.reload(); return true; },
+  backend: () => location.origin, error: () => api.error,
   linkedNames: () => [...officeByName.keys()], send, sendDirect, markRead, poll: () => { api.busy = false; return poll(); }, inbox, appNames, officeOf: name => officeByName.get(name), isLinked: id => nameByOffice.has(id), nameFor: id => nameByOffice.get(id), get online() { return api.online; } };
 if (location.protocol.startsWith('http')) { poll(); setInterval(poll, POLL_MS); }
 })();

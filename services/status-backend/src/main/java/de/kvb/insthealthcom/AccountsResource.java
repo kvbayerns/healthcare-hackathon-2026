@@ -14,10 +14,7 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
 import java.time.Instant;
 import java.util.List;
 
-/**
- * KVB manages practice logins (contracts/openapi.yaml, tag accounts).
- * shortcut: like all /api/kvb endpoints there is no KVB staff login yet; protect before real use.
- */
+/** KVB manages practice logins (operator OpenAPI contract, tag accounts). */
 public class AccountsResource implements AccountsApi {
 
     @ConfigProperty(name = "insthealthcom.demo.allow-short-passwords", defaultValue = "false")

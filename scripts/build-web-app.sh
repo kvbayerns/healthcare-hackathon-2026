@@ -11,11 +11,13 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 target="$root/services/status-backend/src/main/resources/META-INF/resources/app"
 
-cd "$root/CrisisConnect-App/apps/mobile"
+cd "$root/mobil/app"
+./tool/generate_practice_api.sh --check
 flutter build web --release \
   --base-href /app/ \
   --dart-define=API_BASE_URL=/ \
-  --dart-define=MESSAGES_FROM_BACKEND=true
+  --dart-define=MESSAGES_FROM_BACKEND=true \
+  --dart-define=REQUIRE_HTTPS="${REQUIRE_HTTPS:-false}"
 
 rm -rf "$target"
 mkdir -p "$target"

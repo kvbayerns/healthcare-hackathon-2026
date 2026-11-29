@@ -1,0 +1,16 @@
+{
+  "name": "plan_b-operator-client",
+  "private": true,
+  "version": "1.0.0",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "build": "node build.cjs",
+    "test:contracts": "node --test test/contracts.test.mjs"
+  },
+  "devDependencies": {
+    "ajv": "8.17.1",
+    "ajv-formats": "3.0.1",
+    "esbuild": "0.25.12",
+    "yaml": "2.8.1"
+  }
+}

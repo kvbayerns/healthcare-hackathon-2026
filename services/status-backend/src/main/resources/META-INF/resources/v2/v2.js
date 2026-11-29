@@ -8,6 +8,21 @@ icons.bell = '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z M10 20a2 2 0 0 0 4 0
 icons.bolt = '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>';
 const GROUPS = [['Monitor', 'Lagebild', ['overview', 'live', 'map', 'activity']], ['Communicate', 'Kommunikation', ['messages', 'requests']], ['Manage', 'Verwaltung', ['add', 'register', 'reports', 'settings']]];
 const isDark = () => document.documentElement.dataset.theme === 'dark';
+const isDemo = () => window.BAVARIA?.mode?.demo === true;
+function switchDashboardMode() {
+  const raw = window.BAVARIA?.mode?.switchUrl;
+  let destination;
+  try {
+    if (typeof raw === 'string' && raw.trim()) {
+      const url = new URL(raw);
+      if ((url.protocol === 'http:' || url.protocol === 'https:') && !url.username && !url.password) destination = url.href;
+    }
+  } catch (_) { /* Invalid configuration is handled below. */ }
+  if (destination) { window.location.assign(destination); return; }
+  const notice = document.getElementById('v2-mode-notice');
+  notice.textContent = T('Switch unavailable: configure DASHBOARD_OTHER_MODE_URL with the other dashboard’s HTTP(S) URL on both instances.', 'Wechsel nicht verfügbar: DASHBOARD_OTHER_MODE_URL auf beiden Instanzen mit der HTTP(S)-URL des jeweils anderen Dashboards konfigurieren.');
+  notice.hidden = false;
+}
 function setTheme(t) {
   document.documentElement.dataset.theme = t; state.theme = t; save();
   document.querySelector('meta[name=theme-color]').content = t === 'dark' ? '#071629' : '#00254D';
@@ -29,8 +44,8 @@ function drawNc() {
   ncPanel.innerHTML = `<header><h2>${T('Notifications', 'Benachrichtigungen')}</h2><button class="round" data-nc="close" aria-label="${T('Close', 'Schließen')}">✕</button></header>
     <div class="nc-tools"><div class="seg">${[['all', 'All', 'Alle'], ['unread', 'Unread', 'Ungelesen'], ['note', 'Messages', 'Nachrichten'], ['status', 'Reports', 'Meldungen']].map(([v, en, de]) => `<button class="${nc.filter === v ? 'active' : ''}" data-nc="filter" data-v="${v}" aria-pressed="${nc.filter === v}">${T(en, de)}</button>`).join('')}</div>
       <button class="link" data-nc="refresh">${ico('refresh')} ${T('Refresh', 'Aktualisieren')}</button><button class="link" data-nc="allread" ${unreadN() ? '' : 'disabled'}>${T('Mark all read', 'Alle gelesen')}</button></div>
-    <ol class="nc-list">${list.map(i => { const k = NC_KIND[i.kind], linked = window.CCAPI?.officeOf(i.name);
-      return `<li class="${i.read ? '' : 'unread'} k-${i.kind} ${i.status ? i.status.toLowerCase() : ''}" data-key="${esc(i.key)}">
+    <ol class="nc-list">${list.map(i => { const k = NC_KIND[i.kind] || NC_KIND.note, linked = window.CCAPI?.officeOf(i.name);
+      return `<li class="${i.read ? '' : 'unread'} k-${esc(i.kind)} ${i.status ? esc(String(i.status).toLowerCase()) : ''}" data-key="${esc(i.key)}">
         <span class="nc-ic">${ico(k[0])}</span><div class="grow"><div class="row between"><b>${esc(i.name)}</b><time>${ncAgo(i.at)}</time></div>
         <span class="tiny muted">${T(k[1], k[2])}${i.status ? ` · ${esc(i.status)}` : ''}</span>${i.text ? `<p>${esc(i.text)}</p>` : ''}
         <div class="nc-act"><button data-nc="reply" data-v="${esc(i.name)}">${T('Reply', 'Antworten')}</button>${linked ? `<button data-nc="map" data-v="${linked}">${T('Show on map', 'Auf Karte')}</button>` : ''}${i.read ? '' : `<button data-nc="read" data-v="${esc(i.key)}">${T('Mark read', 'Gelesen')}</button>`}</div></div></li>`; }).join('')
@@ -62,31 +77,29 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && nc.open) {
 // Connection badge: never let the dashboard look "live" while it only simulates.
 function connBadge() {
   const on = window.CCAPI?.online, host = (window.CCAPI?.backend() || '').replace(/^https?:\/\//, '');
-  return `<button class="v2-conn ${on ? 'on' : 'off'}" data-v2="backend" title="${esc(on ? `${T('Backend', 'Backend')}: ${host}` : `${T('No backend', 'Kein Backend')}: ${host}${window.CCAPI?.error() ? ` (${window.CCAPI.error()})` : ''}`)}">
-    <i class="dot"></i><span>${on ? T('Live', 'Live') : T('Offline · demo', 'Offline · Demo')}${window.CCAPI?.queued() ? ` · ${window.CCAPI.queued()} ${T('queued', 'wartet')}` : ''}</span><small>${esc(host)}</small></button>`;
+  return `<div class="v2-conn ${on ? 'on' : 'off'}" title="${esc(window.CCAPI?.error() || host)}"><i class="dot"></i><span>${on ? T('Backend connected', 'Backend verbunden') : T('Backend unavailable or degraded', 'Backend nicht erreichbar oder eingeschränkt')}${window.CCAPI?.queued() ? ` · ${window.CCAPI.queued()} ${T('queued', 'wartet')}` : ''}</span><small>${esc(host)}</small></div>`;
 }
-window.addEventListener('cc-conn', () => { const b = document.querySelector('[data-v2="backend"]'); if (b) b.outerHTML = connBadge(); });
+window.addEventListener('cc-conn', () => { const b = document.querySelector('.v2-conn'); if (b) b.outerHTML = connBadge(); });
 const mac = /Mac|iPhone|iPad/.test(navigator.platform);
 
 navPage = function () {
   const cur = navs.find(n => n[0] === state.page) || navs[0];
   const btn = n => `<button class="nav ${state.page === n[0] ? 'active' : ''}" data-page="${n[0]}" title="${T(n[2], n[3])}" ${state.page === n[0] ? 'aria-current="page"' : ''}>${ico(n[1])}<span class="nav-t">${T(n[2], n[3])}</span></button>`;
   return `<div class="v2-shell"><aside class="sidebar" aria-label="${T('Navigation', 'Navigation')}">
-    <div class="v2-brand"><img src="/v2/kvb-logo.svg" alt="KVB" width="58" height="23"><span class="v2-prod">CrisisConnect</span></div>
+    <div class="v2-brand"><img src="/v2/kvb-logo.svg" alt="KVB" width="58" height="23"><span class="v2-prod">Plan B</span></div>
     ${GROUPS.map(g => `<div class="v2-group"><span class="v2-gl">${T(g[0], g[1])}</span>${g[2].map(id => navs.find(n => n[0] === id)).filter(Boolean).map(btn).join('')}</div>`).join('')}
-    <div class="v2-foot">${T('Fictional demo · Not an official KVB system', 'Fiktive Demo · Kein offizielles KVB-System')}<br><a href="https://www.kvb.de" target="_blank" rel="noopener">kvb.de ↗</a></div></aside>
+    <div class="v2-foot">${isDemo() ? `${T('Fictional demo · Not an official KVB system', 'Fiktive Demo · Kein offizielles KVB-System')}<br>` : ''}<a href="https://www.kvb.de" target="_blank" rel="noopener">kvb.de ↗</a></div></aside>
     <div class="v2-main"><header class="header">
-      <div class="v2-title"><span>CrisisConnect · ${T('Regional Healthcare Availability', 'Regionale Versorgungslage')}</span><h1>${T(cur[2], cur[3])}</h1></div><div class="spacer"></div>
+      <div class="v2-title"><span>Plan B · ${T('Regional Healthcare Availability', 'Regionale Versorgungslage')}</span><h1>${T(cur[2], cur[3])}</h1></div><div class="spacer"></div>
       <button class="v2-search" data-v2="palette" aria-label="${T('Search or jump to', 'Suchen oder springen')}">${ico('search')}<span>${T('Search or jump to…', 'Suchen oder springen…')}</span><kbd>${mac ? '⌘' : 'Ctrl'} K</kbd></button>
       <select class="select region-select" id="scope" aria-label="${T('Region', 'Region')}">${groupOptions(state.scope)}</select>
       ${connBadge()}
       <div class="lang" aria-label="${T('Language', 'Sprache')}"><button data-lang="en" class="${state.lang === 'en' ? 'active' : ''}" aria-pressed="${state.lang === 'en'}">EN</button><button data-lang="de" class="${state.lang === 'de' ? 'active' : ''}" aria-pressed="${state.lang === 'de'}">DE</button></div>
       <button class="round v2-bell" data-v2="notif" aria-haspopup="dialog" aria-expanded="${nc.open}" title="${T('Notifications', 'Benachrichtigungen')}" aria-label="${T('Notifications', 'Benachrichtigungen')}${unreadN() ? ` (${unreadN()})` : ''}">${ico('bell')}${unreadN() ? `<b class="v2-badge">${unreadN() > 99 ? '99+' : unreadN()}</b>` : ''}</button>
       <button class="round" data-v2="theme" title="${isDark() ? T('Light mode', 'Heller Modus') : T('Dark mode', 'Dunkler Modus')}" aria-label="${isDark() ? T('Light mode', 'Heller Modus') : T('Dark mode', 'Dunkler Modus')}" aria-pressed="${isDark()}">${ico(isDark() ? 'sun' : 'moon')}</button>
-      <button class="round" data-action="refresh" title="${T('Simulate incoming updates', 'Neue Meldungen simulieren')}" aria-label="${T('Simulate incoming updates', 'Neue Meldungen simulieren')}">${ico('refresh')}</button>
       <button class="round" data-action="help" title="${T('Help', 'Hilfe')}" aria-label="${T('Help', 'Hilfe')}">${ico('help')}</button>
       <button class="round v2-avatar" data-action="account" title="${T('Account', 'Konto')}" aria-label="${T('Account', 'Konto')}">KC</button>
-    </header><main class="main" id="content"></main></div></div>`;
+    </header>${!isDemo() && state.legacyDemo ? `<div class="banner">${T('Earlier dashboard campaigns and queued messages have unverified provenance and are archived, not sent or shown as evidence. Review and resend any needed messages.', 'Frühere Dashboard-Kampagnen und wartende Nachrichten haben ungeklärte Herkunft und sind archiviert; sie werden nicht gesendet oder als Belege angezeigt. Benötigte Nachrichten prüfen und erneut senden.')}${state.legacyDemo.outbox?.length ? `<ul>${state.legacyDemo.outbox.map(job=>`<li>${esc(job.body?.title)} · ${esc((job.body?.recipients || []).join(', '))}</li>`).join('')}</ul>` : ''}</div>` : ''}<main class="main" id="content"></main></div><aside class="v2-mode" aria-label="${T('Dashboard mode', 'Dashboard-Modus')}"><span class="v2-mode-label${isDemo() ? ' demo' : ''}">${isDemo() ? T('DEMO · Synthetic data', 'DEMO · Synthetische Daten') : T('PRODUCTION', 'PRODUKTION')}</span><button type="button" data-v2="mode-switch" aria-describedby="v2-mode-notice">${isDemo() ? T('Switch to production', 'Zur Produktion wechseln') : T('Switch to demo', 'Zur Demo wechseln')}</button><p id="v2-mode-notice" role="status" hidden></p></aside></div>`;
 };
 
 const prevRender = render;
@@ -94,7 +107,7 @@ render = function () {
   prevRender();
   document.body.classList.toggle('cc-live', state.page === 'live');
   const cur = navs.find(n => n[0] === state.page);
-  document.title = `${cur ? T(cur[2], cur[3]) + ' · ' : ''}CrisisConnect · KVB`;
+  document.title = `${cur ? T(cur[2], cur[3]) + ' · ' : ''}Plan B · KVB`;
 };
 
 // ---------- Command palette (Ctrl/⌘ K) ----------
@@ -134,13 +147,7 @@ document.addEventListener('keydown', e => {
 });
 pal.addEventListener('input', () => { sel = 0; draw(); });
 pal.addEventListener('click', e => { const li = e.target.closest('li[data-i]'); if (li) run(Number(li.dataset.i)); else if (e.target === pal) pal.close(); });
-document.addEventListener('click', e => {
-  if (e.target.closest('[data-v2="backend"]')) {
-    const cur = window.CCAPI.backend(), v = prompt(T(`Backend address (empty = this server).\nNow: ${cur}`, `Backend-Adresse (leer = dieser Server).\nAktuell: ${cur}`), cur === location.origin ? '' : cur);
-    if (v !== null && !window.CCAPI.setBackend(v)) notify(T('Invalid address.', 'Ungültige Adresse.'));
-  }
-});
-document.addEventListener('click', e => { if (e.target.closest('[data-v2="notif"]')) { nc.open = !nc.open; drawNc(); if (nc.open) ncPanel.querySelector('button')?.focus(); } if (e.target.closest('[data-v2="palette"]')) openPalette(); if (e.target.closest('[data-v2="theme"]')) setTheme(isDark() ? 'light' : 'dark'); });
+document.addEventListener('click', e => { if (e.target.closest('[data-v2="notif"]')) { nc.open = !nc.open; drawNc(); if (nc.open) ncPanel.querySelector('button')?.focus(); } if (e.target.closest('[data-v2="palette"]')) openPalette(); if (e.target.closest('[data-v2="theme"]')) setTheme(isDark() ? 'light' : 'dark'); if (e.target.closest('[data-v2="mode-switch"]')) switchDashboardMode(); });
 
 render();
 })();

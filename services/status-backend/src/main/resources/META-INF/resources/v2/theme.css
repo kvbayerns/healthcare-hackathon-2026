@@ -329,6 +329,18 @@ html[data-theme=dark] .v2 .nc-ic{color:var(--teal)}
 html[data-theme=dark] .v2 .v2-conn.off{background:#3a2c08!important;color:#f5c66b}
 @media(max-width:1250px){.v2-conn small{display:none}}
 
+/* Instance mode stays visible while navigating the dashboard. */
+.v2-mode{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));z-index:35;display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;width:max-content;max-width:calc(100vw - 32px);padding:10px;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:0 6px 24px #00254d33}
+.v2-mode-label{font-size:12px;font-weight:700;letter-spacing:.03em}
+.v2-mode-label.demo{color:#8b3600;background:#fff0d6;border-radius:6px;padding:4px 7px}
+.v2 .v2-mode button{min-height:44px;padding:8px 12px}
+.v2-mode p{flex-basis:100%;max-width:360px;margin:0;font-size:13px;overflow-wrap:anywhere}
+.v2-mode p[hidden]{display:none}
+html[data-theme=dark] .v2-mode-label.demo{background:#523006;color:#ffdfaa}
+.v2 .main{padding-bottom:110px}
+.v2.cc-live .cc-page .maplibregl-ctrl-top-left{bottom:100px}
+@media(max-width:760px){.v2-mode{right:8px;bottom:max(8px,env(safe-area-inset-bottom));max-width:calc(100vw - 16px)}.v2-mode p{max-width:100%}.v2 .main{padding-bottom:110px}}
+
 /* Practice activity page (activity.js) */
 .act-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
 .act-kpi { display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; }

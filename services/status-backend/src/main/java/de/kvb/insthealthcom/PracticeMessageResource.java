@@ -13,10 +13,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Practice app side of contracts/openapi.yaml. A practice only ever sees messages addressed to it (or to all).
- * shortcut: identity is the X-Practice-Name header, as agreed in the contract; replace with a per-device token.
- */
+/** A practice only ever sees messages addressed to it (or to all). */
 public class PracticeMessageResource implements PracticeApi {
 
     @Override
@@ -40,7 +37,7 @@ public class PracticeMessageResource implements PracticeApi {
 
     @Override
     @Transactional
-    public Response answerPracticeMessage(String rawId, String header, AnswerRequest request) {
+    public Response answerPracticeMessage(String rawId, AnswerRequest request, String header) {
         String practice = Input.practiceHeader(header);
         KvbMessage message = parseId(rawId) == null ? null : KvbMessage.findById(parseId(rawId));
         if (message == null || !message.isVisibleTo(practice)) {
