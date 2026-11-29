@@ -1,5 +1,8 @@
 import { resolve } from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
+import { staffCredentials } from './e2e/staff-auth';
+// Node warns when Playwright's forced-color workers inherit NO_COLOR.
+process.env.NO_COLOR = '';
 
 const port = process.env['PLAYWRIGHT_PORT'] ?? '18081';
 const baseURL = `http://127.0.0.1:${port}`;
@@ -7,10 +10,11 @@ const maven = process.platform === 'win32' ? 'mvnw.cmd' : './mvnw';
 
 export default defineConfig({
   testDir: './e2e',
+  testIgnore: '**/oidc-login.spec.ts',
   workers: 1,
   use: {
     baseURL,
-    httpCredentials: { username: 'playwright-staff', password: 'playwright-test-password' },
+    httpCredentials: staffCredentials,
     ...devices['Desktop Chrome'],
   },
   webServer: {

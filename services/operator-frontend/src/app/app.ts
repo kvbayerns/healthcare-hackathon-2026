@@ -2,6 +2,7 @@ import { DOCUMENT } from '@angular/common';
 import { Component, HostListener, OnInit, computed, inject, signal } from '@angular/core';
 import { DashboardStore, type InboxItem } from './core/dashboard-store';
 import { OperatorApi } from './core/api/operator-api';
+import { OperatorAuth } from './core/operator-auth';
 import { Overview } from './features/overview/overview';
 import { Heatmap } from './features/heatmap/heatmap';
 import { LiveMap } from './features/live-map/live-map';
@@ -25,6 +26,7 @@ export class App implements OnInit {
   readonly store = inject(DashboardStore);
   private readonly document = inject(DOCUMENT);
   private readonly api = inject(OperatorApi);
+  readonly auth = inject(OperatorAuth);
   readonly navGroups = [
     { en: 'Situation', de: 'Lage', items: [
       { page: 'overview', en: 'Overview', de: 'Übersicht', icon: 'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z' },
@@ -75,9 +77,12 @@ export class App implements OnInit {
   });
 
   ngOnInit(): void {
-    void this.store.initialize().then(() => {
-      const theme = this.store.state()?.['theme'];
-      this.document.documentElement.dataset['theme'] = theme === 'dark' ? 'dark' : 'light';
+    void this.auth.initialize().then(ready => {
+      if (!ready) return;
+      void this.store.initialize().then(() => {
+        const theme = this.store.state()?.['theme'];
+        this.document.documentElement.dataset['theme'] = theme === 'dark' ? 'dark' : 'light';
+      });
     });
   }
 
@@ -102,7 +107,7 @@ export class App implements OnInit {
   }
   goto(page: string): void { this.dialog.set(null); this.store.navigate(page); }
 
-  logout(): void { void this.api.logout(); }
+  logout(): void { if (this.auth.oidcEnabled()) void this.auth.logout(); else void this.api.logout(); }
 
   switchMode(): void {
     const destination = this.store.data()?.mode.switchUrl;

@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { resetDashboard } from './staff-auth';
 
 type Office = { id: number; cell: number; longitude: number; latitude: number };
 type DashboardData = {
@@ -31,7 +32,7 @@ function distanceKm(lon: number, lat: number, office: Office): number {
 }
 
 test.beforeEach(async ({ request }) => {
-  const reset = await request.post('/api/dashboard/reset', { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+  const reset = await resetDashboard(request);
   expect(reset.status()).toBe(200);
 });
 

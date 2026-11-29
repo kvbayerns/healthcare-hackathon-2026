@@ -1,7 +1,17 @@
-@if (store.loading()) {
+@if (!auth.ready()) {
+  <main class="loading-screen">
+    @if (auth.signInError()) {
+      <div class="card" role="alert"><h1>Sign-in unavailable / Anmeldung nicht möglich</h1><p>{{ auth.signInError() }}</p><button type="button" (click)="auth.retry()">Try again / Erneut versuchen</button></div>
+    } @else if (auth.redirecting()) {
+      <p>Redirecting to sign in… / Weiterleitung zur Anmeldung…</p>
+    } @else {
+      <p>Checking sign-in settings… / Anmeldeeinstellungen werden geprüft…</p>
+    }
+  </main>
+} @else if (store.loading()) {
   <main class="loading-screen"><p>{{ store.text('Loading dashboard…', 'Dashboard wird geladen…') }}</p></main>
 } @else if (store.loadError()) {
-  <main class="loading-screen" role="alert"><div class="card"><h1>{{ store.text('Dashboard unavailable', 'Dashboard nicht verfügbar') }}</h1><p>{{ store.loadError() }}</p><a href="/auth/staff">{{ store.text('Sign in', 'Anmelden') }}</a></div></main>
+  <main class="loading-screen" role="alert"><div class="card"><h1>{{ store.text('Dashboard unavailable', 'Dashboard nicht verfügbar') }}</h1><p>{{ store.loadError() }}</p>@if (auth.oidcEnabled()) { <button type="button" (click)="auth.reauthenticate()">{{ store.text('Sign in again', 'Erneut anmelden') }}</button> } @else { <a href="/auth/staff">{{ store.text('Sign in', 'Anmelden') }}</a> }</div></main>
 } @else {
   <div class="shell">
     <aside class="sidebar" [attr.aria-label]="store.text('Navigation', 'Navigation')">
@@ -65,7 +75,7 @@
     </header>
     @if (active === 'palette') { <label>{{ store.text('Page', 'Seite') }} <input [value]="query()" (input)="query.set($any($event.target).value)" /></label><ul>@for (item of commands(); track item.page) { <li><button type="button" (click)="goto(item.page)">{{ store.text(item.en, item.de) }}</button></li> }</ul> }
     @else if (active === 'help') { <p>{{ store.demo() ? store.text('Demo data includes simulated statuses and answers.', 'Demo-Daten enthalten simulierte Status und Antworten.') : store.text('Only backend reports and answers are shown.', 'Nur Backend-Meldungen und Antworten werden angezeigt.') }} {{ store.text('Connectivity does not verify delivery or practice availability.', 'Eine Verbindung belegt weder Zustellung noch Praxisverfügbarkeit.') }}</p> }
-    @else { <p>{{ store.text('Authentication is managed by the server.', 'Die Anmeldung wird vom Server verwaltet.') }}</p><button type="button" (click)="logout()">{{ store.text('Sign out', 'Abmelden') }}</button> }
+    @else { @if (auth.oidcEnabled()) { <p>{{ store.text('Signing out closes this operator Keycloak session. The legacy dashboard uses separate Basic credentials.', 'Die Abmeldung beendet diese Keycloak-Sitzung. Das bisherige Dashboard verwendet davon getrennte Basic-Zugangsdaten.') }}</p> } @else { <p>{{ store.text('Authentication is managed by the server.', 'Die Anmeldung wird vom Server verwaltet.') }}</p> } @if (auth.signInError()) { <p role="alert">{{ auth.signInError() }}</p> }<button type="button" (click)="logout()">{{ store.text('Sign out', 'Abmelden') }}</button> }
   </section></div> }
   @if (store.composer()) { <app-composer /> }
   @if (store.toast(); as message) { <div class="toast" role="status">{{ message }}</div> }

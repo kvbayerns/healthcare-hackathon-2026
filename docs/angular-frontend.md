@@ -1,6 +1,6 @@
 # Angular-Frontend für das Operator-Dashboard
 
-Status: Das Angular-Grundprojekt ist angelegt; die Dashboard-Migration ist noch offen.
+Status: Die Dashboard-Migration ist abgeschlossen. Das Angular-Dashboard bleibt unter `/operator/`; das bisherige Dashboard bleibt unter `/`.
 
 Gegenstand ist ausschließlich das Operator-Dashboard (KVB), das heute unter `/`
 direkt von Spring MVC ausgeliefert wird. Der Vertrag
@@ -56,17 +56,17 @@ Querschnitt:
 - Befehlspalette (Strg/⌘ K), Hell/Dunkel-Modus, Sprache DE/EN, Hilfe- und
   Konto-Dialoge, Toast-Meldungen.
 - Demo-/Live-Modus: Kennzeichnung, `mode.switchUrl`, Simulation nur im Demo-Modus.
-- Anmeldung: Basic-Challenge über `/auth/staff`; bei HTTP 401 einmalige
-  Weiterleitung (Schutz gegen Schleifen).
+- Anmeldung: `/operator/` nutzt bei aktivierter OIDC-Konfiguration Authorization Code mit PKCE und sendet `X-Operator-Auth: oidc` bei jedem Operator-API-Aufruf. Ohne OIDC-Konfiguration bleibt die Basic-Challenge für lokale Kompatibilität aktiv; `/` behält Basic. OIDC-Abmeldung beendet nur die Operator-IdP-Sitzung, nicht separat gespeicherte Basic-Anmeldedaten des bisherigen Dashboards.
 - Polling (ca. 4 s) mit `since`-Cursor, Outbox (Nachricht wird erneut gesendet,
   bis das Backend mit 2xx oder 4xx antwortet), Störung schließen.
 - Speichern des Dashboard-Snapshots (serialisierte Warteschlange, Fehlermeldung
   bei fehlgeschlagenem Speichern).
 
-REST-Operationen, die die Oberfläche heute nutzt: `getDashboardData`,
-`getDashboardState`, `saveDashboardState`, `listStatus`, `createKvbMessage`,
-`getKvbMessageAnswers`, `listKvbNotes`, `markKvbNoteRead`, `listKvbDisruptions`,
-`resolveKvbDisruption`, `listPracticeActivity`, `getPracticeTimeline`.
+REST-Operationen, die die Oberfläche heute nutzt: `getOperatorOidcConfig`,
+`getDashboardData`, `getDashboardState`, `saveDashboardState`, `listStatus`,
+`createKvbMessage`, `getKvbMessageAnswers`, `listKvbNotes`, `markKvbNoteRead`,
+`listKvbDisruptions`, `resolveKvbDisruption`, `listPracticeActivity`,
+`getPracticeTimeline`.
 Im Vertrag, aber ohne Oberfläche: `listKvbMessages`, `listAccounts`,
 `createAccount`, `setAccountBlocked`, `updateDashboardOfficeStatus`,
 `resetDashboard`, `staffLogin`. Diese nur auf Anforderung ergänzen.
@@ -139,7 +139,7 @@ Im Vertrag, aber ohne Oberfläche: `listKvbMessages`, `listAccounts`,
 
 ### Schritt 5: Gemeinsame Basis
 - Shell mit Landmarken, Skip-Link, Seitenwechsel mit Fokus auf `h1`.
-- Anmeldefluss (401 → `/auth/staff`), Fehlerzustände, Ladezustände.
+- Anmeldung: `/operator/` lädt die Laufzeitkonfiguration, nutzt bei aktivem OIDC Authorization Code + PKCE und sendet den OIDC-Modusmarker auf allen API-Anfragen; bei deaktiviertem OIDC bleibt die Basic-Challenge für lokale Kompatibilität.
 - Theme über CSS-Variablen, `color-scheme`, `prefers-color-scheme`.
 - Sprache zur Laufzeit inkl. `lang`-Attribut und Zahlen-/Datumsformat über `Intl`.
 
@@ -179,22 +179,21 @@ Empfohlene Reihenfolge, jeweils mit Paritätstest:
 ### Schritt 9: Sicherheit und Datenschutz
 - CSP anschließend straffen: unpkg entfernen, Schriften (Roboto) selbst
   hosten statt von Google Fonts zu laden, `unsafe-inline` prüfen.
-- Anmeldedaten bleiben beim Browser (Basic), keine Token im JavaScript.
+- OIDC-Zugriffstoken nur im Sitzungsspeicher; keine dauerhafte `localStorage`-Ablage. Produktionsbetrieb ausschließlich mit HTTPS. `/` behält separat Basic.
 - Keine Echtdaten in Tests, Screenshots oder Videos; synthetische Daten nutzen.
 
 ### Schritt 10: Tests und CI
 - Unit-Tests für Dienste (Polling, Outbox, Zustand, Zielauswahl).
 - Komponententests für Dialoge und Tabellen.
-- E2E: Playwright gegen das gepackte Demo-Backend (isolierter In-Memory-Dienst).
-- `npm run test:contracts` (Antworten gegen Schemas) bleibt bestehen.
+- E2E: Playwright gegen das gepackte Demo-Backend mit isolierter In-Memory-Datenbank.
+- OIDC-E2E: echter Keycloak-Realm und echtes Spring-Backend (`npm run test:oidc`; benötigt Docker).
+- `npm run test:contracts` prüft Antworten gegen Schemas.
 - Java-Tests unverändert. `.github/workflows/status-backend-tests.yml` um Lint,
   Frontend-Tests und a11y-Prüfung erweitern.
 
 ### Schritt 11: Umstellung und Aufräumen
 - Funktionsgleichheit anhand der Liste in Abschnitt 3 abnehmen.
-- `/` auf die Angular-Anwendung umstellen. Alte Skripte, CSS und
-  `services/operator-client` (inkl. der zugehörigen `exec-maven-plugin`- und
-  `maven-dependency-plugin`-Einträge) entfernen; `v2/`-Weiterleitung entscheiden.
+- `/` bleibt das bisherige Dashboard, `/operator/` das Angular-Dashboard. Beide teilen den Snapshot; Entfernen oder Umleiten des alten Einstiegs braucht eine neue Entscheidung.
 - READMEs aktualisieren (`README.md`, `contracts/README.md`), Erklärung zur
   Barrierefreiheit veröffentlichen.
 

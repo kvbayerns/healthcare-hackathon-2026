@@ -1,7 +1,9 @@
 import { expect, test } from '@playwright/test';
+import { resetDashboard } from './staff-auth';
+import { staffAuthorization } from './staff-auth';
 
 test.beforeEach(async ({ request }) => {
-  const reset = await request.post('/api/dashboard/reset', { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+  const reset = await resetDashboard(request);
   expect(reset.status()).toBe(200);
 });
 
@@ -126,9 +128,9 @@ test('shows seeded status notifications, marks one read and prepares a reply', a
 });
 
 test('opens a linked notification on the crisis map', async ({ page, request }) => {
-  const snapshot = await (await request.get('/api/dashboard/state')).json();
+  const snapshot = await (await request.get('/api/dashboard/state', { headers: { Authorization: staffAuthorization } })).json();
   snapshot.ccInbox = [{ key: 'map-notice', kind: 'status', name: 'Praxis Dr. Huber', text: 'Statusmeldung', at: '2026-01-02T10:00:00Z', read: false }, ...(snapshot.ccInbox ?? [])];
-  const saved = await request.put('/api/dashboard/state', { headers: { 'X-Requested-With': 'XMLHttpRequest' }, data: snapshot });
+  const saved = await request.put('/api/dashboard/state', { headers: { Authorization: staffAuthorization, 'X-Requested-With': 'XMLHttpRequest' }, data: snapshot });
   expect(saved.status()).toBe(204);
   await page.goto('/operator/');
   await page.getByRole('button', { name: 'DE', exact: true }).click();

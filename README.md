@@ -105,6 +105,21 @@ The previous dashboard remains available at <http://localhost:8080/>. Both use
 the same saved dashboard state; avoid editing them concurrently to prevent one
 dashboard from overwriting the other's changes.
 
+Optional: To use Keycloak OIDC in `/operator/`, start the local demo realm and enable the runtime configuration before starting the backend:
+
+```bash
+docker compose --project-name planb-oidc-demo -f infra/local/oidc/compose.yaml up -d
+export OPERATOR_OIDC_ENABLED=true
+export OPERATOR_OIDC_AUTHORITY=http://localhost:8180/realms/kvb-demo
+export OPERATOR_OIDC_CLIENT_ID=operator-web
+export OPERATOR_OIDC_ISSUER_URI=http://localhost:8180/realms/kvb-demo
+export OPERATOR_OIDC_JWK_SET_URI=http://localhost:8180/realms/kvb-demo/protocol/openid-connect/certs
+export OPERATOR_OIDC_AUDIENCE=operator-api
+./scripts/run-dashboard.sh
+```
+
+Sign in to the Angular dashboard with the synthetic local account `operatordemo` / `operator-demo-password`. This realm is for local testing only; never use its credentials in production. OIDC sign-out applies to `/operator/`; the previous dashboard at `/` keeps its separate Basic authentication. Stop the local identity provider with `docker compose --project-name planb-oidc-demo -f infra/local/oidc/compose.yaml down --volumes`.
+
 ### 5. Create a practice account
 
 Open a second terminal in the repository root. On Windows, use Git Bash for
@@ -268,11 +283,14 @@ npm ci
 npm test
 npx playwright install chromium
 npx playwright test
+npm run test:oidc
 npm run build
 ```
 
-Playwright packages and starts its own H2-backed demo server. Map tiles require
-network access; the incident and practice lists remain usable without them.
+The default Playwright run packages and starts its own H2-backed demo server. Map tiles require
+network access; the incident and practice lists remain usable without them. `npm run test:oidc`
+starts an isolated local Keycloak realm and Spring backend, then checks OIDC login, an API read,
+CSRF rejection/acceptance and OIDC logout; it requires Docker and stops its Keycloak container.
 
 ## Data, privacy and limits
 
@@ -280,8 +298,7 @@ network access; the incident and practice lists remain usable without them.
   contributors, ODbL, snapshot 27 Nov 2026) and 96 real Bavarian districts.
   Practice and doctor names are fictional; seeded availability is not live evidence.
 - No patient data. Never commit real personal data, credentials or tokens.
-- Staff access uses HTTP Basic authentication; practice access requires a device
-  Bearer token. Use HTTPS and trusted proxy configuration outside local demos.
+- The legacy dashboard at `/` uses HTTP Basic; `/operator/` can use OIDC bearer tokens when enabled. The practice app uses a separate device Bearer token. Use HTTPS and trusted proxy configuration outside local demos.
 
 ## Demo
 

@@ -55,8 +55,7 @@ public class HttpSafetyFilter extends OncePerRequestFilter {
             response.setHeader("Access-Control-Allow-Credentials", "true");
             if ("OPTIONS".equals(request.getMethod()) && request.getHeader("Access-Control-Request-Method") != null) {
                 response.setHeader("Access-Control-Allow-Methods", "GET,POST,PUT,DELETE,OPTIONS");
-                response.setHeader("Access-Control-Allow-Headers", "Content-Type,Accept,Authorization,X-Practice-Name");
-                response.setHeader("Access-Control-Max-Age", "3600");
+                response.setHeader("Access-Control-Allow-Headers", "Content-Type,Accept,Authorization,X-Practice-Name,X-Requested-With,X-Operator-Auth");
                 response.setStatus(200);
                 return;
             }
@@ -68,7 +67,7 @@ public class HttpSafetyFilter extends OncePerRequestFilter {
 
     private static final class PayloadTooLarge extends IOException {}
 
-    private static boolean sameOrigin(String raw, HttpServletRequest request) {
+    static boolean sameOrigin(String raw, HttpServletRequest request) {
         try {
             var origin = java.net.URI.create(raw);
             int port = origin.getPort() < 0 ? ("https".equalsIgnoreCase(origin.getScheme()) ? 443 : 80) : origin.getPort();

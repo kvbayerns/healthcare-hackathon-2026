@@ -3,14 +3,14 @@ openapi: 3.0.3
 info:
   title: Plan B Operator API
   version: 0.1.0
-  description: Operator dashboard API. Staff Basic authentication and X-Requested-With
-    on writes are mandatory; browser Origin must match. Demo and production use isolated
-    data.
+  description: "Operator dashboard API. Staff APIs require configured Basic authentication or, when enabled, an OIDC bearer token plus X-Operator-Auth: oidc. All writes require X-Requested-With; browser Origin must match. Demo and production use isolated data."
 servers:
 - url: http://localhost:8080
   description: Local development
 security:
 - staffBasic: []
+- operatorBearer: []
+  operatorMode: []
 tags:
 - name: status
 - name: kvb
@@ -353,11 +353,27 @@ paths:
       - staffAuth
       operationId: staffLogin
       summary: Browser Basic challenge and redirect to dashboard
+      security:
+      - staffBasic: []
       responses:
         '303':
           description: Authenticated; redirects to /
         '401':
           description: Staff credentials required or not configured
+  "/auth/oidc/config":
+    get:
+      tags:
+      - staffAuth
+      operationId: getOperatorOidcConfig
+      summary: Public runtime OIDC client settings for the Angular operator dashboard
+      security: []
+      responses:
+        '200':
+          description: OIDC client settings; authority and client ID are empty when disabled
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/OperatorOidcConfig"
   "/api/dashboard/data":
     get:
       summary: Dashboard data (staff)
@@ -462,6 +478,19 @@ paths:
       - dashboard
 components:
   schemas:
+    OperatorOidcConfig:
+      type: object
+      required:
+      - enabled
+      - authority
+      - clientId
+      properties:
+        enabled:
+          type: boolean
+        authority:
+          type: string
+        clientId:
+          type: string
     ErrorResponse:
       type: object
       required:
@@ -1128,3 +1157,13 @@ components:
     staffBasic:
       type: http
       scheme: basic
+    operatorBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Requires the operator role in the operator-api client.
+    operatorMode:
+      type: apiKey
+      in: header
+      name: X-Operator-Auth
+      description: Set to oidc on every operator API request to select JWT-only authentication.

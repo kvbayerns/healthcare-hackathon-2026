@@ -4,10 +4,7 @@ This runbook sets up a **hackathon demo using synthetic data only**. Resource
 names are examples: reuse sponsor-provided resources when available. Azure
 resources incur costs; agree on the subscription, region and budget first.
 
-> **Security:** Staff endpoints require configured Basic credentials and practice
-> endpoints require device Bearer tokens. Keep ingress restricted and require
-> HTTPS. The historical Quarkus audit is not a security assessment of the
-> current Spring service; this runbook is not a production security assessment.
+> **Security:** The legacy dashboard at `/` retains configured Basic credentials. The `/operator/` APIs also support OIDC bearer tokens when `OPERATOR_OIDC_ENABLED=true`; Spring validates the issuer, audience and operator client role, and the Angular client marks every API request as OIDC-only. Practice endpoints require device Bearer tokens. Keep ingress restricted and require HTTPS. The local Keycloak realm is demo-only. The historical Quarkus audit and this runbook are not security assessments of the current Spring service.
 >
 > **Database migration:** Production uses Flyway and does not reset or seed
 > data at startup. Existing nonempty schemas without Flyway history are not
@@ -210,6 +207,12 @@ configuration are present. The actual image pull is verified in step 11.
    | `SPRING_PROFILES_ACTIVE` | `prod` |
    | `STAFF_AUTH_USERNAME` | Staff username |
    | `STAFF_AUTH_PASSWORD` | Secret reference to the staff password |
+   | `OPERATOR_OIDC_ENABLED` | Optional; set `true` only after configuring the OIDC provider below |
+   | `OPERATOR_OIDC_AUTHORITY` | Browser-reachable OIDC authority URL, e.g. `https://id.example/realms/kvb` |
+   | `OPERATOR_OIDC_CLIENT_ID` | Public SPA client ID |
+   | `OPERATOR_OIDC_ISSUER_URI` | Exact `iss` value in access tokens |
+   | `OPERATOR_OIDC_JWK_SET_URI` | Backend-reachable JSON Web Key Set endpoint |
+   | `OPERATOR_OIDC_AUDIENCE` | Required access-token audience, normally `operator-api` |
    | `DASHBOARD_OTHER_MODE_URL` | Optional URL of a separately deployed demo dashboard; never share its database with production |
 
 3. Use the actual host and database name. `verify-full` checks the certificate

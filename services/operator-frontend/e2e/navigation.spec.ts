@@ -1,7 +1,9 @@
 import { expect, test } from '@playwright/test';
+import { resetDashboard } from './staff-auth';
+import { staffAuthorization } from './staff-auth';
 
 test.beforeEach(async ({ request }) => {
-  const response = await request.post('/api/dashboard/reset', { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+  const response = await resetDashboard(request);
   expect(response.ok()).toBeTruthy();
 });
 
@@ -20,14 +22,16 @@ test('loads the real dashboard and navigates with language and region selection'
   await expect(page.getByRole('combobox', { name: 'Region', exact: true })).toHaveValue('0');
 });
 
-test('persists the report freshness threshold through the backend', async ({ page }) => {
+test('persists the report freshness threshold through the backend', async ({ page, request }) => {
   await page.goto('/operator/');
   await page.getByRole('button', { name: /Settings|Einstellungen/ }).click();
   const field = page.getByLabel(/Unknown after|Unbekannt nach/);
   await field.fill('3');
-  const saved = page.waitForResponse(response => response.url().endsWith('/api/dashboard/state') && response.request().method() === 'PUT');
+  const saved = page.waitForResponse(response => response.url().endsWith('/api/dashboard/state') && response.request().method() === 'PUT' && response.request().postDataJSON().threshold === 3);
   await page.getByRole('button', { name: /Save settings|Einstellungen speichern/ }).click();
   expect((await saved).status()).toBe(204);
+  const persisted = await request.get('/api/dashboard/state', { headers: { Authorization: staffAuthorization } });
+  expect((await persisted.json()).threshold).toBe(3);
   await page.reload();
   await expect(field).toHaveValue('3');
 });

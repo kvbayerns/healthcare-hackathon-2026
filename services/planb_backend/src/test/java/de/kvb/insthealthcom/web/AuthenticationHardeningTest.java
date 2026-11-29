@@ -112,11 +112,11 @@ class AuthenticationHardeningTest extends SpringApiTest {
             given().auth().preemptive().basic("private-staff-name", "private-staff-password")
                     .when().get("/auth/staff").then().statusCode(401);
 
-            assertEquals(8, messages.size());
+            assertEquals(7, messages.size());
             assertEquals(5, messages.stream().filter("Practice login rejected"::equals).count());
             assertEquals(1, messages.stream().filter("Practice login throttled"::equals).count());
             assertEquals(1, messages.stream().filter("Practice authentication rejected"::equals).count());
-            assertEquals(1, messages.stream().filter("Staff authentication rejected"::equals).count());
+            assertTrue(messages.stream().noneMatch("Staff authentication rejected"::equals));
         } finally {
             authLogger.detachAppender(capture);
             filterLogger.detachAppender(capture);

@@ -193,6 +193,9 @@ test('practice and operator APIs honor their contracts through a complete workfl
     const value = await validateResponse(side, route, method, response);
     return { status: response.status, body: value };
   }
+  const oidcConfig = await call('operator', '/auth/oidc/config', 'GET', undefined, undefined, null);
+  assert.equal(oidcConfig.status, 200);
+  assert.deepEqual(oidcConfig.body, { enabled: false, authority: '', clientId: '' });
 
   const dashboard = await call('operator', '/api/dashboard/data', 'GET');
   assert.equal(dashboard.status, 200);

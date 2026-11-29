@@ -15,6 +15,7 @@ import { DisruptionsService } from './generated/api/disruptions.service';
 import { KvbService } from './generated/api/kvb.service';
 import { NotesService } from './generated/api/notes.service';
 import { StatusService } from './generated/api/status.service';
+import { OperatorAuth } from '../operator-auth';
 import { BASE_PATH } from './generated/variables';
 import type {
   AnswerReport,
@@ -70,6 +71,7 @@ class StaffChallenge {
 const operatorInterceptor: HttpInterceptorFn = (request, next) => {
   const window = inject(DOCUMENT).defaultView;
   const challenge = inject(StaffChallenge);
+  const auth = inject(OperatorAuth);
   if (!window) return next(request);
 
   const url = new URL(request.url, window.location.href);
@@ -78,7 +80,7 @@ const operatorInterceptor: HttpInterceptorFn = (request, next) => {
   }
 
   const isWrite = !['GET', 'HEAD', 'OPTIONS'].includes(request.method.toUpperCase());
-  const headers: Record<string, string> = { Accept: 'application/json' };
+  const headers: Record<string, string> = { Accept: 'application/json', ...auth.requestHeaders() };
   if (isWrite) headers['X-Requested-With'] = CSRF_HEADER;
   const dashboardRead = request.method === 'GET' &&
     (url.pathname === '/api/dashboard/data' || url.pathname === '/api/dashboard/state');
@@ -94,7 +96,10 @@ const operatorInterceptor: HttpInterceptorFn = (request, next) => {
       if (dashboardRead && event instanceof HttpResponse) challenge.onDashboardLoaded(url.pathname);
     },
     error: error => {
-      if (error instanceof HttpErrorResponse && error.status === 401) challenge.onUnauthorized();
+      if (error instanceof HttpErrorResponse && error.status === 401) {
+        if (auth.oidcEnabled()) auth.handleUnauthorized();
+        else challenge.onUnauthorized();
+      }
     },
   }));
 };
@@ -118,8 +123,9 @@ export class OperatorApi {
   private readonly activity = inject(ActivityService);
 
   /**
-   * Staff sign-in is HTTP Basic, so the server holds no session. Replacing the browser's cached
-   * credentials with invalid ones and reopening the challenge page ends the session.
+   * Legacy sign-in uses HTTP Basic, so the server holds no session. This method is used only when
+   * runtime OIDC is disabled; it replaces cached Basic credentials with invalid ones and reopens
+   * the challenge page.
    */
   async logout(): Promise<void> {
     const window = this.document.defaultView;

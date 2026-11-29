@@ -23,6 +23,8 @@ describe('notifications', () => {
       const http = await testDashboard(data, state);
       const fixture = TestBed.createComponent(App);
       fixture.detectChanges();
+      http.expectOne('/auth/oidc/config').flush({ enabled: false, authority: '', clientId: '' });
+      await fixture.componentInstance.auth.initialize();
       http.expectOne({ method: 'GET', url: '/api/dashboard/data' }).flush(data);
       http.expectOne({ method: 'GET', url: '/api/dashboard/state' }).flush(state);
       await fixture.whenStable();
@@ -55,6 +57,8 @@ describe('dashboard persistence', () => {
       const http = await testDashboard(data, state);
       const fixture = TestBed.createComponent(App);
       fixture.detectChanges();
+      http.expectOne('/auth/oidc/config').flush({ enabled: false, authority: '', clientId: '' });
+      await fixture.componentInstance.auth.initialize();
       http.expectOne({ method: 'GET', url: '/api/dashboard/data' }).flush(data);
       http.expectOne({ method: 'GET', url: '/api/dashboard/state' }).flush(state);
       await fixture.whenStable();

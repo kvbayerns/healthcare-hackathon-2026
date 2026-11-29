@@ -33,6 +33,8 @@ describe('deployment mode switch', () => {
       await initializing;
       const fixture = TestBed.createComponent(App);
       fixture.detectChanges();
+      http.expectOne('/auth/oidc/config').flush({ enabled: false, authority: '', clientId: '' });
+      await fixture.componentInstance.auth.initialize();
       http.expectOne('/api/dashboard/data').flush(data);
       http.expectOne('/api/dashboard/state').flush(state);
       await fixture.whenStable();
