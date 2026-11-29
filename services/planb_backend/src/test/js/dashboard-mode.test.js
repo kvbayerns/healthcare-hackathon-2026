@@ -93,6 +93,7 @@ async function load(mode) {
     document: {
       documentElement: { dataset: {} },
       createElement: () => ({}),
+      getElementById: id => id === 'app' ? { removeAttribute() {} } : null,
       body: { appendChild: script => queueMicrotask(() => script.onload()) }
     }
   });
