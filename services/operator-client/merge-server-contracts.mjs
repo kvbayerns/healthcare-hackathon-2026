@@ -7,7 +7,7 @@ import { parse } from 'yaml';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '../..');
-const output = resolve(process.argv[2] || resolve(root, 'services/status-backend/target/generated-contracts/server.json'));
+const output = resolve(process.argv[2] || resolve(root, 'services/planb_backend/target/generated-contracts/server.json'));
 const inputs = ['practice', 'operator'].map(name => resolve(root, `contracts/${name}-openapi.yaml`));
 const docs = await Promise.all(inputs.map(async path => parse(await readFile(path, 'utf8'))));
 const merged = {

@@ -1,12 +1,16 @@
 # Status Backend (Quarkus)
 
+> **Historical archive:** This Quarkus service is retained for local comparison only.
+> Use `services/planb_backend` for the active service; the production instructions
+> below are historical and are not a recommendation to deploy this archive.
+
 > **Demo and production data:** The default packaged image, dev and test use
 > in-memory H2, seed synthetic data and reset on restart. A separately built
 > production image uses PostgreSQL, Flyway migrations and no demo seed.
 > Existing nonempty schemas without Flyway history are never silently baselined;
 > back up and migrate them explicitly before deployment.
 
-Quarkus starter service under `services/status-backend/` providing:
+Quarkus starter service under `archive/status-backend/` providing:
 - KVB dashboard (static, served by Quarkus):
   - `/`: KVB dashboard (live crisis map, range targeting, statistics, dark mode); old `/v2/` links redirect here
   - `/starter.html`: the original starter status form
@@ -69,7 +73,7 @@ restart. It requires Docker with Compose. Set `STAFF_AUTH_USERNAME` and
 default. The API binds to the local machine by default.
 
 ```bash
-cd services/status-backend
+cd archive/status-backend
 docker compose up --build -d
 curl -f http://localhost:8080/q/health/ready
 ```
@@ -101,7 +105,7 @@ Never use real data or expose this setup to the public internet.
 ## Local development
 
 ```bash
-cd services/status-backend
+cd archive/status-backend
 ./mvnw quarkus:dev
 ```
 
@@ -112,7 +116,7 @@ server interfaces and operator client from both contracts. Run backend and
 operator regression tests:
 
 ```bash
-cd services/status-backend
+cd archive/status-backend
 ./mvnw test
 npm ci
 node --test src/test/js/dashboard.test.js src/test/js/dashboard-mode.test.js src/test/js/dashboard-operator.test.js
@@ -134,7 +138,7 @@ Unsafe production overrides and build-time configuration mismatches fail at
 startup.
 
 ```bash
-cd services/status-backend
+cd archive/status-backend
 # Default demo: in-memory, seeded afresh at every process start
 ./mvnw package -DskipTests
 java -jar target/quarkus-app/quarkus-run.jar
@@ -145,7 +149,7 @@ java -jar target/quarkus-app/quarkus-run.jar
 
 # Production image (run from the repository root; default Docker build is demo)
 cd ../..
-docker build -f services/status-backend/Dockerfile --build-arg QUARKUS_BUILD_PROFILE=prod -t plan_b:prod .
+docker build -f archive/status-backend/Dockerfile --build-arg QUARKUS_BUILD_PROFILE=prod -t plan_b:prod .
 docker run --rm -p 127.0.0.1:8080:8080 --env DB_URL --env DB_USERNAME \
   --env DB_PASSWORD --env STAFF_AUTH_USERNAME --env STAFF_AUTH_PASSWORD plan_b:prod
 ```

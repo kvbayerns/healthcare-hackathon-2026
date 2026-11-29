@@ -29,14 +29,14 @@ In situations of natural, medical or political crises, we - the associations of 
 
 ## Start Plan B locally: step by step
 
-This starts the backend and dashboard, then connects a practice app. The default
-demo uses in-memory H2 and synthetic data; **all demo changes and accounts are
-lost when the backend stops**. A separate production build uses PostgreSQL and
-never loads demo data. Do not use real patient data or production credentials.
+This starts the Spring Boot backend and dashboard, then connects a practice app.
+The default demo uses in-memory H2 and synthetic data; **all demo changes and
+accounts are lost when the backend stops**. The production profile uses
+PostgreSQL and never loads demo data. Do not use real patient data or production credentials.
 
 ### 1. Install the prerequisites
 
-- Git, Java 21 or newer, Node.js 20 or newer, npm and curl. Maven is provided by
+- Git, Java 25 or newer, Node.js 20 or newer, npm and curl. Maven is provided by
   the repository's wrapper; Docker and a separate database are not needed.
 - For the practice app: [Flutter](https://docs.flutter.dev/get-started/install)
   with Dart 3.13.7 or newer, plus Chrome, an emulator/simulator, or a connected
@@ -93,14 +93,13 @@ terminal running. For a phone on the same Wi-Fi, use `./scripts/run-dashboard.sh
 script prints the network address; Windows users can find their IP with
 `ipconfig`. This exposes unencrypted HTTP and credentials to the local network:
 use only a trusted network and synthetic data.
-For production HTTPS configuration, see the [backend](services/status-backend/README.md#https)
+For production HTTPS configuration, see the [deployment guide](docs/azure-container-apps-deployment.md)
 and [practice app](mobil/app/README.md#2-connect-it-to-the-dashboard--backend) instructions.
 
 ### 4. Open the dashboard
 
 Open <http://localhost:8080/> and sign in with `staffdemo` and the staff
-password from step 3. The [live map](http://localhost:8080/#live) and
-[API documentation](http://localhost:8080/q/swagger-ui) are available too.
+password from step 3. The [live map](http://localhost:8080/#live) is available too.
 If the dashboard cannot load, check the backend terminal for startup errors.
 
 ### 5. Create a practice account
@@ -158,13 +157,13 @@ terminal. On restart, repeat steps 3–6 to recreate the demo account.
 
 - Java or Flutter not found: finish installation and reopen the terminal; use
   `JAVA_HOME` if the wrong JDK is selected.
-- Port 8080 in use: stop the other server, or run `cd services/status-backend &&
-  ./mvnw quarkus:dev -Dquarkus.http.port=8081` and use port 8081 for the
-  dashboard, account request and app.
+- Port 8080 in use: stop the other server, or run `cd services/planb_backend &&
+  ./mvnw spring-boot:run -Dspring-boot.run.arguments=--server.port=8081` and use
+  port 8081 for the dashboard, account request and app.
 - Phone cannot connect: confirm both devices are on the same trusted network,
   use `--share`, check the firewall and use the backend machine's address rather
-  than the phone's `localhost`. The Android release manifest currently lacks
-  network permission; use the default debug build for this demo.
+  than the phone's `localhost`. Android release builds require HTTPS; use the
+  default debug build for the local HTTP demo.
 - `401` on staff access: check the staff username/password and restart with the
   environment variables set. A practice login requires the separate account from
   step 5. A `403` on a staff write requires the `X-Requested-With` header.
@@ -186,14 +185,15 @@ terminal. On restart, repeat steps 3–6 to recreate the demo account.
 
 ## API contract
 
-The official OpenAPI Generator 7.28.0 generates the service interfaces
-(`jaxrs-spec`), practice client (`dart`) and operator client (`typescript-fetch`).
-
 The app and operator dashboard have separate machine-readable contracts:
 [`contracts/practice-openapi.yaml`](contracts/practice-openapi.yaml) and
 [`contracts/operator-openapi.yaml`](contracts/operator-openapi.yaml).
-Domain decisions are in [`contracts/mobile-api.md`](contracts/mobile-api.md).
-Change the relevant contract first; the service and frontends use generated code.
+The Spring Boot build merges both contracts and uses OpenAPI Generator 7.28.0's
+`spring` server generator for the interfaces implemented by the Spring MVC service.
+It also generates the TypeScript operator client. The Flutter practice client is
+generated from the practice contract using the same generator version. Domain decisions are in
+[`contracts/mobile-api.md`](contracts/mobile-api.md); change the relevant contract
+first when changing an endpoint.
 
 | Who | Endpoints |
 |---|---|
@@ -204,7 +204,8 @@ Change the relevant contract first; the service and frontends use generated code
 
 ```text
 mobil/app/ Flutter practice app
-services/status-backend/      Quarkus API + KVB dashboard (static files in src/main/resources/META-INF/resources)
+services/planb_backend/       Spring Boot API + KVB dashboard (default backend)
+archive/status-backend/       Historical Quarkus service for comparison
 contracts/                    Shared API contract (OpenAPI + decisions)
 docs/                         Challenge docs, handover spec, crisis-map concept
 scripts/                      run-dashboard.sh/.cmd, build_bavaria_data.py
@@ -213,8 +214,12 @@ infra/local/                  Local development infrastructure
 presentation/                 Final slides and demo materials
 ```
 
-More on the backend, including separate demo and production builds:
-[`services/status-backend/README.md`](services/status-backend/README.md).
+The default backend runs with `cd services/planb_backend && ./mvnw spring-boot:run`.
+For a packaged demo, use `./mvnw package` and `java -jar target/planb-backend.jar`
+in that directory. The [Azure deployment guide](docs/azure-container-apps-deployment.md)
+describes the Spring PostgreSQL production profile. The original Quarkus service
+is retained under [`archive/status-backend/`](archive/status-backend/) for comparison;
+its documentation is historical.
 
 ## Data, privacy and limits
 

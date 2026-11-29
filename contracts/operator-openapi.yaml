@@ -46,6 +46,10 @@ paths:
                   "$ref": "#/components/schemas/PracticeStatus"
         '400':
           description: "`since` is not an ISO 8601 instant"
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
   "/api/kvb/messages":
     get:
       tags:
@@ -99,6 +103,10 @@ paths:
                 "$ref": "#/components/schemas/MessageSummary"
         '400':
           description: Missing or invalid field
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
   "/api/kvb/messages/{id}/answers":
     get:
       tags:
@@ -130,6 +138,10 @@ paths:
                 - Praxis Regensburg · 0042
         '404':
           description: Unknown message
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
   "/api/kvb/notes":
     get:
       tags:
@@ -155,6 +167,10 @@ paths:
                   "$ref": "#/components/schemas/PracticeNote"
         '400':
           description: "`since` is not an ISO 8601 instant"
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
   "/api/kvb/notes/{id}/read":
     post:
       tags:
@@ -169,6 +185,10 @@ paths:
           description: Marked as read
         '404':
           description: Unknown message
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
   "/api/kvb/accounts":
     get:
       tags:
@@ -206,6 +226,10 @@ paths:
                 "$ref": "#/components/schemas/CreatedAccount"
         '400':
           description: Invalid username, practice name or password
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
   "/api/kvb/accounts/{username}/block":
     post:
       tags:
@@ -230,6 +254,10 @@ paths:
           description: Changed
         '404':
           description: Unknown username
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
   "/api/kvb/disruptions":
     get:
       tags:
@@ -247,6 +275,12 @@ paths:
                 type: array
                 items:
                   "$ref": "#/components/schemas/Disruption"
+        '400':
+          description: Invalid state
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
   "/api/kvb/disruptions/{id}/resolve":
     post:
       tags:
@@ -265,6 +299,10 @@ paths:
                 "$ref": "#/components/schemas/Disruption"
         '404':
           description: Unknown disruption
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
   "/api/kvb/activity":
     get:
       tags:
@@ -305,6 +343,10 @@ paths:
                   "$ref": "#/components/schemas/TimelineEvent"
         '404':
           description: Unknown username
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
   "/auth/staff":
     get:
       tags:
@@ -349,6 +391,12 @@ paths:
       responses:
         '204':
           description: Saved
+        '400':
+          description: Incomplete or invalid dashboard state
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
       operationId: saveDashboardState
       tags:
       - dashboard
@@ -376,6 +424,18 @@ paths:
             application/json:
               schema:
                 "$ref": "#/components/schemas/DashboardOffice"
+        '400':
+          description: Invalid status or age
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: Unknown office
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
       operationId: updateDashboardOfficeStatus
       tags:
       - dashboard
@@ -402,6 +462,23 @@ paths:
       - dashboard
 components:
   schemas:
+    ErrorResponse:
+      type: object
+      required:
+      - timestamp
+      - status
+      - error
+      - path
+      properties:
+        timestamp:
+          type: string
+          format: date-time
+        status:
+          type: integer
+        error:
+          type: string
+        path:
+          type: string
     PracticeStatus:
       type: object
       required:

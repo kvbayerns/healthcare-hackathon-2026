@@ -5,11 +5,11 @@
 !services/
 !services/operator-client/
 !services/operator-client/**
-!services/status-backend/
-!services/status-backend/Dockerfile
-!services/status-backend/pom.xml
-!services/status-backend/src/
-!services/status-backend/src/**
+!services/planb_backend/
+!services/planb_backend/pom.xml
+!services/planb_backend/src/
+!services/planb_backend/src/main/
+!services/planb_backend/src/main/**
 **/node_modules/
 **/target/
 **/.env

@@ -15,7 +15,7 @@ const version = execFileSync(java, ['-jar', jar, 'version'], { encoding: 'utf8' 
 if (version !== '7.28.0') throw new Error(`OpenAPI Generator 7.28.0 required, got ${version}`);
 
 const contract = path.resolve(__dirname, '../../contracts/operator-openapi.yaml');
-const output = process.env.OPERATOR_CLIENT_OUTPUT || path.resolve(__dirname, '../status-backend/target/classes/META-INF/resources/operator-client.js');
+const output = process.env.OPERATOR_CLIENT_OUTPUT || path.resolve(__dirname, '../planb_backend/target/classes/static/operator-client.js');
 if (!path.isAbsolute(output)) throw new Error('OPERATOR_CLIENT_OUTPUT must be an absolute path');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'operator-client-'));
 try {

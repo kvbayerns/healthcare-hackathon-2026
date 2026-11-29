@@ -9,7 +9,7 @@
 #   ./scripts/run-dashboard.sh --share     then open the printed address + /app/
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
-target="$root/services/status-backend/src/main/resources/META-INF/resources/app"
+target="$root/services/planb_backend/src/main/resources/static/app"
 
 cd "$root/mobil/app"
 ./tool/generate_practice_api.sh --check
@@ -23,5 +23,5 @@ rm -rf "$target"
 mkdir -p "$target"
 cp -R build/web/. "$target/"
 echo
-echo "Web app copied to services/status-backend/.../META-INF/resources/app"
-echo "Start (or keep running) ./scripts/run-dashboard.sh --share and open <address>/app/"
+echo "Web app copied to services/planb_backend/src/main/resources/static/app"
+echo "Start or restart ./scripts/run-dashboard.sh --share, then open <address>/app/"

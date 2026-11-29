@@ -5,7 +5,7 @@ Inputs (downloaded once, not committed):
   --osm     Overpass JSON of Bavarian doctor practices (amenity=doctors / healthcare=doctor|psychotherapist)
   --kreise  GeoJSON of German districts (github.com/isellsoap/deutschlandGeoJSON, 4_kreise/3_mittel, Unlicense)
 Output:
-  --out     SQL seed for the Quarkus dashboard database
+  --out     SQL seed for the Spring dashboard database
 
 Locations and specialties are real (© OpenStreetMap contributors, ODbL). Practice and doctor NAMES are
 deliberately not copied: they are personal data, and the dashboard attaches simulated crisis statuses to them.
@@ -13,7 +13,7 @@ Availability statuses are a synthetic flood scenario.
 
 Usage:
   python3 scripts/build_bavaria_data.py --osm doctors.json --kreise kreise.json \
-    --out services/status-backend/src/main/resources/dashboard-seed.sql
+    --out services/planb_backend/src/main/resources/dashboard-seed.sql
 Overpass query used:
   [out:json][timeout:180];area["ISO3166-2"="DE-BY"][admin_level=4]->.by;
   (nwr["amenity"="doctors"](area.by);nwr["healthcare"="doctor"](area.by);nwr["healthcare"="psychotherapist"](area.by););

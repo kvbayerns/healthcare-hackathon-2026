@@ -44,6 +44,10 @@ paths:
                 "$ref": "#/components/schemas/PracticeStatus"
         '400':
           description: Missing or invalid field
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
   "/api/practice/messages":
     get:
       tags:
@@ -91,8 +95,16 @@ paths:
           description: First answer stored
         '400':
           description: Message is not a SURVEY, or answer is not one of its options
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
         '404':
           description: Unknown message, or not addressed to this practice
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
   "/api/practice/notes":
     post:
       tags:
@@ -120,6 +132,10 @@ paths:
                 "$ref": "#/components/schemas/PracticeNote"
         '400':
           description: Invalid text
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
     get:
       tags:
       - practiceNotes
@@ -217,6 +233,10 @@ paths:
                   "$ref": "#/components/schemas/Disruption"
         '400':
           description: Invalid state
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
     post:
       tags:
       - practiceDisruptions
@@ -243,6 +263,10 @@ paths:
                 "$ref": "#/components/schemas/Disruption"
         '400':
           description: Invalid kind or note
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
   "/api/practice/disruptions/{id}/resolve":
     post:
       tags:
@@ -264,8 +288,29 @@ paths:
                 "$ref": "#/components/schemas/Disruption"
         '404':
           description: Unknown, or not this practice's disruption
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
 components:
   schemas:
+    ErrorResponse:
+      type: object
+      required:
+      - timestamp
+      - status
+      - error
+      - path
+      properties:
+        timestamp:
+          type: string
+          format: date-time
+        status:
+          type: integer
+        error:
+          type: string
+        path:
+          type: string
     CreateStatusRequest:
       type: object
       required:

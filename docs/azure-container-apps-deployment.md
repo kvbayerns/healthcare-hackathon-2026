@@ -1,4 +1,4 @@
-# Deploy the Quarkus backend to Azure Container Apps with GitHub Actions
+# Deploy the Spring Boot backend to Azure Container Apps with GitHub Actions
 
 This runbook sets up a **hackathon demo using synthetic data only**. Resource
 names are examples: reuse sponsor-provided resources when available. Azure
@@ -6,8 +6,8 @@ resources incur costs; agree on the subscription, region and budget first.
 
 > **Security:** Staff endpoints require configured Basic credentials and practice
 > endpoints require device Bearer tokens. Keep ingress restricted and require
-> HTTPS; other findings in the audit remain open. This runbook is not a
-> production security assessment.
+> HTTPS. The historical Quarkus audit is not a security assessment of the
+> current Spring service; this runbook is not a production security assessment.
 >
 > **Database migration:** Production uses Flyway and does not reset or seed
 > data at startup. Existing nonempty schemas without Flyway history are not
@@ -54,12 +54,13 @@ GitHub (main) → GitHub Actions → Azure Container Registry
 Browser / Flutter → HTTPS → Azure Container App → PostgreSQL Flexible Server
 ```
 
-`services/status-backend/Dockerfile` uses Java 25. Quarkus serves the website
-and REST API on port `8080`. Its default image is an in-memory seeded demo;
-this runbook explicitly builds the separate `prod` image for PostgreSQL.
-The database kind is fixed at Quarkus build time: setting a runtime profile on
-a demo image does not turn it into a production image. Cosmos DB NoSQL is not
-a drop-in replacement for the current JDBC/Hibernate access.
+`services/planb_backend/Dockerfile` builds the Spring Boot service, which serves
+the website and REST API on port `8080`. Its default image uses the in-memory
+seeded H2 demo profile. This runbook builds with `SPRING_BUILD_PROFILE=prod`
+and sets `SPRING_PROFILES_ACTIVE=prod` for PostgreSQL; do not use the demo profile
+for persistent or real data. Cosmos DB NoSQL is not a drop-in replacement for the
+current JDBC/Hibernate access. The original Quarkus service remains available
+for comparison under `archive/status-backend/`.
 
 ## 1. Confirm prerequisites and resource names
 
@@ -68,7 +69,7 @@ a drop-in replacement for the current JDBC/Hibernate access.
 - An authorized person to assign Azure roles and create a Microsoft Entra app
   and federated credential.
 - Access to GitHub repository settings for Actions secrets and variables.
-- Java 21 for local tests and Azure CLI for the command in step 5.
+- Java 25 or newer for local tests and Azure CLI for the command in step 5.
 - An approved region, budget, network design, deployment branch, and owner.
 
 If the organizers provision Azure resources, use **Issues → New issue → Request
@@ -123,7 +124,7 @@ mode are known.
    Internet access later requires an environment with a public endpoint as well
    as external app ingress.
 6. Create the app. The example image may use a different port; step 9 sets the
-   Quarkus target port to `8080`.
+   Spring Boot target port to `8080`.
 
 **Done when:** the app exists in the intended environment and its ingress
 visibility is known.
@@ -149,7 +150,7 @@ visibility is known.
 > to your subscription. Use it only after an explicit risk decision, never as
 > protection for real health data.
 
-The `%prod` profile applies versioned Flyway migrations and validates the
+The `prod` profile applies versioned Flyway migrations and validates the
 Hibernate schema. Use a fresh approved database for the demo. For an existing
 nonempty schema without Flyway history, preserve a verified backup and plan a
 separate data-preserving migration; do not enable automatic baselining blindly.
@@ -198,6 +199,7 @@ configuration are present. The actual image pull is verified in step 11.
    | `DB_URL` | `jdbc:postgresql://<SERVER>.postgres.database.azure.com:5432/insthealthcom?sslmode=verify-full&sslfactory=org.postgresql.ssl.DefaultJavaSSLFactory` |
    | `DB_USERNAME` | PostgreSQL username |
    | `DB_PASSWORD` | Secret reference to `db-password` |
+   | `SPRING_PROFILES_ACTIVE` | `prod` |
    | `STAFF_AUTH_USERNAME` | Staff username |
    | `STAFF_AUTH_PASSWORD` | Secret reference to the staff password |
    | `DASHBOARD_OTHER_MODE_URL` | Optional URL of a separately deployed demo dashboard; never share its database with production |
@@ -309,7 +311,7 @@ on:
     branches:
       - main
     paths:
-      - "services/status-backend/**"
+      - "services/planb_backend/**"
       - "services/operator-client/**"
       - "contracts/**"
       - ".dockerignore"
@@ -332,16 +334,16 @@ jobs:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - name: Set up Java 21
+      - name: Set up Java 25
         uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
-          java-version: "21"
+          java-version: "25"
           cache: maven
 
       - name: Test
-        working-directory: services/status-backend
-        run: ./mvnw -B test
+        working-directory: services/planb_backend
+        run: ./mvnw -B verify
 
       - name: Sign in to Azure with OIDC
         uses: azure/login@7184910d9eb2b1c5e48f7073824a90609bb9b6d6 # v2.3.1
@@ -361,7 +363,7 @@ jobs:
           IMAGE_TAG: ${{ github.sha }}
         run: |
           IMAGE="$ACR_SERVER/status-backend:$IMAGE_TAG"
-          docker build --platform linux/amd64 -f services/status-backend/Dockerfile --build-arg QUARKUS_BUILD_PROFILE=prod -t "$IMAGE" .
+          docker build --platform linux/amd64 -f services/planb_backend/Dockerfile --build-arg SPRING_BUILD_PROFILE=prod -t "$IMAGE" .
           docker push "$IMAGE"
 
       - name: Deploy new revision
@@ -411,9 +413,9 @@ not evidence of a deployed application.
    status using its Bearer token, and confirm the staff API returns it. Do not
    print credentials or tokens. Confirm approved data persists after restart.
 
-The production image does not load `import.sql` or `dashboard-seed.sql` and
-never simulates dashboard responses. The configured other-mode URL is only a
-link to a separate deployment, not a runtime switch or a shared database.
+The production profile does not load demo seed data and never simulates
+dashboard responses. The configured other-mode URL is only a link to a separate
+deployment, not a runtime switch or a shared database.
 
 **Done when:** the workflow and ready revision are verified, website and API
 respond, and the approved synthetic write/read check passes. Report skipped

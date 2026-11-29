@@ -1,17 +1,17 @@
-name: Status Backend Tests
+name: Spring Backend Tests
 
 on:
   push:
     branches:
       - main
     paths:
-      - services/status-backend/**
+      - services/planb_backend/**
       - services/operator-client/**
       - contracts/**
       - .github/workflows/status-backend-tests.yml
   pull_request:
     paths:
-      - services/status-backend/**
+      - services/planb_backend/**
       - services/operator-client/**
       - contracts/**
       - .github/workflows/status-backend-tests.yml
@@ -21,11 +21,11 @@ permissions:
 
 jobs:
   test:
-    name: Run Quarkus tests
+    name: Run Spring backend and dashboard tests
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: services/status-backend
+        working-directory: services/planb_backend
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -37,23 +37,26 @@ jobs:
           java-version: '25'
           cache: maven
 
-      - name: Set up Node.js 22
+      - name: Set up Node.js 26
         uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '26'
 
-      - name: Run tests
-        run: ./mvnw -B test
+      - name: Run Java and Flyway tests and package backend
+        run: ./mvnw -B verify
 
-      - name: Package demo for API contract tests
-        run: ./mvnw -B package -DskipTests
+      - name: Install operator contract test dependencies
+        working-directory: services/operator-client
+        run: npm ci --no-audit --no-fund
 
       - name: Validate running APIs against both contracts
         working-directory: services/operator-client
         run: npm run test:contracts
 
-      - name: Install operator test dependencies
+      - name: Install dashboard test dependencies
+        working-directory: services/planb_backend
         run: npm ci --no-audit --no-fund
 
-      - name: Run operator regression tests
+      - name: Run dashboard regression tests
+        working-directory: services/planb_backend
         run: node --test src/test/js/dashboard.test.js src/test/js/dashboard-mode.test.js src/test/js/dashboard-operator.test.js

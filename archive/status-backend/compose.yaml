@@ -2,7 +2,7 @@ services:
   backend:
     build:
       context: ../..
-      dockerfile: services/status-backend/Dockerfile
+      dockerfile: archive/status-backend/Dockerfile
     environment:
       STAFF_AUTH_USERNAME: ${STAFF_AUTH_USERNAME:?Set STAFF_AUTH_USERNAME}
       STAFF_AUTH_PASSWORD: ${STAFF_AUTH_PASSWORD:?Set STAFF_AUTH_PASSWORD}

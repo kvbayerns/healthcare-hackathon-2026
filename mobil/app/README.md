@@ -29,7 +29,7 @@ Without a backend the app shows demo messages; a demo survey appears after 15 se
 
 ## 2. Connect it to the dashboard / backend
 
-Start the backend (Java 21, see the [root README](../../README.md)):
+Start the backend (Java 25 or newer, see the [root README](../../README.md)):
 
 ```bash
 ./scripts/run-dashboard.sh --share      # prints e.g. http://10.39.0.135:8080/
@@ -51,8 +51,8 @@ Or **type the address on the login screen** (field "Server-Adresse"):
 `10.39.0.135` becomes `http://10.39.0.135:8080/`. Empty field = demo mode.
 No rebuild is needed when the laptop's IP changes. A nonempty server address
 uses backend login, not the offline demo credentials. Configure the backend's
-staff credentials, then create a practice account with `POST /api/kvb/accounts`
-in Swagger UI using staff authentication and `X-Requested-With: XMLHttpRequest`.
+staff credentials, then create a practice account using the authenticated
+`POST /api/kvb/accounts` request in the [root README](../../README.md#5-create-a-practice-account).
 
 Test it: in the dashboard open **Message Campaigns → New message**, choose
 **"App practice: Praxis Dr. Huber"** as centre. The message shows up in the app within
@@ -73,7 +73,7 @@ on a phone. To build the web app with the same protection, run
 `REQUIRE_HTTPS=true ./scripts/build-web-app.sh` from the repository root.
 The server or its ingress must also be configured for HTTPS with a trusted
 certificate; this client flag does not enable TLS on the server. See the
-[backend HTTPS instructions](../../services/status-backend/README.md#https).
+[Spring deployment and HTTPS instructions](../../docs/azure-container-apps-deployment.md#9-configure-ingress-and-health-probes).
 
 
 ## 2b. Mock backend (no Java, data is saved, every request is logged)

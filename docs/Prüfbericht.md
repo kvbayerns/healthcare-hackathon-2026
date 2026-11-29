@@ -1,18 +1,20 @@
-# Prüfbericht: Plan B
+# Historischer Prüfbericht: Plan B (Quarkus-Ausgangsstand)
 
-> **Umsetzungsstand:** Die drei P0-Befunde wurden nach dieser Bestandsaufnahme
-> bearbeitet: verpflichtende getrennte Praxis-/KVB-Authentifizierung,
-> nicht-destruktive PostgreSQL-Migrationen und Trennung von Live-Daten und
-> Simulation. Der Bericht unten bewahrt die ursprünglichen Befunde; Zeilen- und
-> Verhaltensangaben beschreiben den geprüften Ausgangsstand. Die übrigen P1- und
-> P2-Befunde bleiben offen. Bestehende PostgreSQL-Schemata ohne Flyway-Historie
-> müssen vor einem Upgrade separat und datenerhaltend migriert werden.
-> Das lokale Demo-Profil lädt synthetische Daten bei jedem Neustart erneut;
-> das ausdrücklich gebaute Produktionsprofil verwendet ausschließlich
-> PostgreSQL und lädt keine Demo-Seeds. Ein Moduswechsel führt auf eine separat
-> betriebene Instanz mit eigener Datenbank, nicht auf denselben Datenbestand.
+> **Historischer Geltungsbereich:** Dieser Bericht dokumentiert eine frühere
+> Bestandsaufnahme des Quarkus-Backends und des damaligen Flutter-Clients. Das
+> Quarkus-Projekt liegt heute unter `archive/status-backend/`; Pfade und
+> Zeilennummern bezeichnen den damaligen Stand und können im Archiv abweichen.
+> Die Befunde, Maßnahmen und das Kurzurteil unten sind keine Bewertung des
+> heutigen Spring-Backends oder des aktuellen Flutter-Clients. Für deren
+> Sicherheit und Betriebsfreigabe ist eine separate aktuelle Prüfung nötig.
 >
-> **Verifikation der Änderungen:** 35 gezielte Backend-Tests und sieben
+> **Historische Nachbearbeitung:** Die drei P0-Befunde wurden nach der damaligen
+> Bestandsaufnahme im Quarkus-Projekt bearbeitet: getrennte Praxis-/KVB-
+> Authentifizierung, nicht-destruktive PostgreSQL-Migrationen und Trennung von
+> Live-Daten und Simulation. Der Bericht bewahrt die ursprünglichen Befunde;
+> er trifft keine Aussage zum heutigen Status der übrigen Befunde.
+>
+> **Damals berichtete Verifikation:** 35 gezielte Backend-Tests und sieben
 > Dashboard-Tests erfolgreich. Mit einer isolierten PostgreSQL-17-Datenbank
 > wurden Migration, Neustart-Persistenz, Ablehnung eines nicht versionierten
 > Schemas und der einmalige Demo-Import geprüft. Im Browser wurden Login,
@@ -32,7 +34,7 @@ Prioritäten beziehen sich auf Realbetrieb:
 
 ### P0 – Keine durchgängige serverseitige Autorisierung
 
-**Belege:** `services/status-backend/src/main/java/de/kvb/insthealthcom/PracticeAuthFilter.java:27-45` schützt nur `/api/practice/*` und `POST /api/status`. Für Praxisaufrufe ist `practice.auth.required` standardmäßig `false`; ohne Bearer-Token lässt der Filter den Request passieren. `StatusResource.java:36-41` nimmt dann den Praxisnamen aus dem Request-Body, andere Praxisressourcen aus `X-Practice-Name`. Für übrige Routen kehrt der Filter ohne Prüfung zurück. `AccountsResource.java:17-20` und `KvbMessageResource.java:23-25` halten ausdrücklich fest, dass ein KVB-Mitarbeiter-Login fehlt. Im geprüften Backend fanden sich keine Rollen- oder Authentifizierungsannotationen wie `@RolesAllowed` oder `@Authenticated`.
+**Belege:** `archive/status-backend/src/main/java/de/kvb/insthealthcom/PracticeAuthFilter.java:27-45` schützt nur `/api/practice/*` und `POST /api/status`. Für Praxisaufrufe ist `practice.auth.required` standardmäßig `false`; ohne Bearer-Token lässt der Filter den Request passieren. `StatusResource.java:36-41` nimmt dann den Praxisnamen aus dem Request-Body, andere Praxisressourcen aus `X-Practice-Name`. Für übrige Routen kehrt der Filter ohne Prüfung zurück. `AccountsResource.java:17-20` und `KvbMessageResource.java:23-25` halten ausdrücklich fest, dass ein KVB-Mitarbeiter-Login fehlt. Im geprüften Backend fanden sich keine Rollen- oder Authentifizierungsannotationen wie `@RolesAllowed` oder `@Authenticated`.
 
 **Auswirkung:** Ein erreichbarer Client kann Praxisidentitäten vortäuschen sowie KVB- und Dashboard-Funktionen aufrufen: Konten erstellen oder zurücksetzen, Konten sperren, Nachrichten senden, Antworten lesen und Dashboard-Zustand ändern oder zurücksetzen. `scripts/run-dashboard.sh --share` bindet an `0.0.0.0`; das Repository warnt deshalb selbst vor Nutzung außerhalb eines vertrauenswürdigen Netzes. CORS ist keine Zugriffskontrolle.
 
@@ -42,7 +44,7 @@ Der ungeschützte `PUT /api/dashboard/state` akzeptiert außerdem ein nicht stre
 
 ### P0 – Produktionsstart löscht die persistente Datenbank
 
-**Belege:** `services/status-backend/src/main/resources/application.properties:17-24` setzt im `%prod`-Profil `drop-and-create` und lädt danach SQL-Seeds. `services/status-backend/README.md:80-84` bestätigt, dass ein Neustart auch in PostgreSQL vorherige Daten löscht.
+**Belege:** `archive/status-backend/src/main/resources/application.properties:17-24` setzt im `%prod`-Profil `drop-and-create` und lädt danach SQL-Seeds. `archive/status-backend/README.md:80-84` bestätigt, dass ein Neustart auch in PostgreSQL vorherige Daten löscht.
 
 **Auswirkung:** Jeder Produktionsstart oder jedes Deployment löscht Accounts, Tokens, Berichte, Nachrichten, Antworten und Dashboard-Zustand. Die Demo-Warnung im README verhindert nicht, dass die destruktive Einstellung im Produktionsprofil aktiv ist.
 
@@ -50,7 +52,7 @@ Der ungeschützte `PUT /api/dashboard/state` akzeptiert außerdem ein nicht stre
 
 ### P0 – Live-Dashboard mischt synthetische und echte Antworten
 
-**Belege:** `services/status-backend/src/main/resources/META-INF/resources/crisis.js:86-125` sendet eine Kampagne an die API und startet anschließend immer `stream()`. Die Simulation überspringt nur verknüpfte Praxen; die Verknüpfungen sind in `api.js:8-10` als sechs Demo-Praxen hartcodiert. Nicht verknüpfte Empfänger bekommen simulierte Antworten beziehungsweise Öffnungszahlen, die in denselben Kampagnenzustand einfließen. Die UI meldet zugleich, Antworten träfen „live“ ein.
+**Belege:** `archive/status-backend/src/main/resources/META-INF/resources/crisis.js:86-125` sendet eine Kampagne an die API und startet anschließend immer `stream()`. Die Simulation überspringt nur verknüpfte Praxen; die Verknüpfungen sind in `api.js:8-10` als sechs Demo-Praxen hartcodiert. Nicht verknüpfte Empfänger bekommen simulierte Antworten beziehungsweise Öffnungszahlen, die in denselben Kampagnenzustand einfließen. Die UI meldet zugleich, Antworten träfen „live“ ein.
 
 **Auswirkung:** Verfügbarkeits- und Rücklaufzahlen können fiktiv sein, obwohl der Backend-Status „Live“ lautet. README und UI kennzeichnen die Anwendung als Demo; das reicht nicht als Schutz vor versehentlicher Nutzung als Lagebild.
 
@@ -98,7 +100,7 @@ Der ungeschützte `PUT /api/dashboard/state` akzeptiert außerdem ein nicht stre
 
 ### P2 – Gleichzeitige Änderungen können widersprüchliche Zustände erzeugen
 
-**Belege:** `DashboardResource.saveState()` ersetzt das vollständige Dashboard-JSON ohne Versionsprüfung (`DashboardResource.java:82-97`). Die Backend-README weist darauf hin, dass gleichzeitige Editoren Änderungen überschreiben können (`services/status-backend/README.md:33-40`). `DisruptionsResource.resolve()` berechnet den Praxisstatus aus noch offenen Störungen ohne sichtbare Sperre pro Praxis (`DisruptionsResource.java:82-94`).
+**Belege:** `DashboardResource.saveState()` ersetzt das vollständige Dashboard-JSON ohne Versionsprüfung (`DashboardResource.java:82-97`). Die Backend-README weist darauf hin, dass gleichzeitige Editoren Änderungen überschreiben können (`archive/status-backend/README.md:33-40`). `DisruptionsResource.resolve()` berechnet den Praxisstatus aus noch offenen Störungen ohne sichtbare Sperre pro Praxis (`DisruptionsResource.java:82-94`).
 
 **Auswirkung:** Gleichzeitige Dashboard-Edits können Daten verlieren. Bei parallelem Beheben der letzten offenen Störungen kann eine veraltete `LIMITED`-Statusmeldung geschrieben werden. Der zweite Fall wurde statisch bewertet, nicht zur Laufzeit reproduziert.
 

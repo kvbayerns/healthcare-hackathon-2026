@@ -110,7 +110,7 @@ body.shownotes #notes{display:block}
   <h1>From hackathon demo to production-ready on Azure</h1>
   <p class="lead">Which deployment options do we have, and which path should we take to reach all Bavarian practices?</p>
   <div class="badge-row">
-    <span class="pill p-blue">Azure Container Apps today</span>
+    <span class="pill p-blue">Azure Container Apps option</span>
     <span class="pill p-green">Roadmap: Demo → Pilot → Production</span>
   </div>
   <div class="foot"><span>Challenge #2 · Kassenärztliche Vereinigung Bayern</span><span>Healthcare Hackathon Bayern · München · Nov 2026</span></div>
@@ -120,39 +120,39 @@ body.shownotes #notes{display:block}
 <!-- 2 · Today -->
 <section class="slide" data-title="Today">
   <p class="kicker">Where we are today</p>
-  <h2>One container, one database, fully automated</h2>
-  <p class="lead">The demo is deliberately simple. The delivery pipeline is already production-style; the application hardening is not.</p>
+  <h2>One container, one database, proposed deployment</h2>
+  <p class="lead">The demo is deliberately simple. The Azure workflow is an example, not evidence of a deployed application.</p>
   <div class="flow">
     <div class="node"><b>GitHub Actions</b><span>test · build image<br>OIDC login, no stored secret</span></div>
     <div class="arrow">→</div>
     <div class="node"><b>Container Registry</b><span>private image<br>pulled via managed identity</span></div>
     <div class="arrow">→</div>
-    <div class="node hl"><b>Container Apps</b><span>Quarkus (Java) · REST API<br>+ KVB dashboard · port 8080</span></div>
+    <div class="node hl"><b>Container Apps</b><span>Spring Boot (Java) · REST API<br>+ KVB dashboard · port 8080</span></div>
     <div class="arrow">→</div>
     <div class="node"><b>PostgreSQL</b><span>Flexible Server<br>JDBC · TLS</span></div>
   </div>
   <div class="cols">
     <div class="card ok">
-      <h3>What already carries over to production</h3>
+      <h3>Building blocks for deployment</h3>
       <ul>
         <li>Containerised, config via environment variables</li>
-        <li>Health probes <code>/q/health/live</code> and <code>/ready</code></li>
+        <li>Health probes <code>/q/health/live</code> and <code>/q/health/ready</code></li>
         <li>OpenAPI contract shared by app and dashboard</li>
-        <li>Passwordless CI/CD (OIDC) and managed-identity image pull</li>
+        <li>Example OIDC workflow and managed-identity image pull</li>
       </ul>
     </div>
     <div class="card warn">
-      <h3>What blocks production</h3>
+      <h3>Before a production deployment</h3>
       <ul>
-        <li>No authentication on dashboard and API</li>
-        <li>Schema is dropped and re-seeded on every start, so one replica only</li>
-        <li>Public ingress, synthetic data only</li>
+        <li>Review staff and practice authentication for the intended use</li>
+        <li>Production uses Flyway; back up and migrate existing data explicitly</li>
+        <li>Approve ingress and use synthetic data for the demo</li>
         <li>Dashboard state is a single-editor snapshot</li>
       </ul>
     </div>
   </div>
   <div class="foot"><span>Plan B · Technical outlook</span><span>2 / 6</span></div>
-  <aside class="notes">Stress that the pipeline and container are reusable. What we lack is application hardening: authentication, real database migrations, and multi-instance safety. Today's drop-and-create strategy is a demo feature that must go before more than one replica can run.</aside>
+  <aside class="notes">The Azure workflow is a deployment example, not proof of a running deployment. Demo H2 is reset on restart; the PostgreSQL production profile uses Flyway. Review authentication, ingress and multi-instance safety before production.</aside>
 </section>
 
 <!-- 3 · Options -->
@@ -166,7 +166,7 @@ body.shownotes #notes{display:block}
       <tr class="rec"><td>Azure Container Apps<small>serverless containers</small></td>
         <td>No cluster to run · HTTPS ingress · revisions for safe rollouts · autoscaling incl. scale-to-zero · managed identity</td>
         <td>Less low-level control than Kubernetes · cold start if scaled to zero</td>
-        <td><span class="pill p-green">Recommended</span><small>already in use</small></td></tr>
+        <td><span class="pill p-green">Recommended</span><small>example runbook</small></td></tr>
       <tr><td>App Service<small>Web App for Containers</small></td>
         <td>Mature PaaS · deployment slots · simple always-on hosting · built-in auth integration</td>
         <td>Coarser scaling model · fewer event-driven scaling options</td>
@@ -177,7 +177,7 @@ body.shownotes #notes{display:block}
         <td><span class="pill p-amber">Overkill for now</span><small>revisit if KVB runs a platform</small></td></tr>
       <tr><td>Azure Functions<small>event-driven functions</small></td>
         <td>Cheap for sporadic events · great for glue code</td>
-        <td>Our Quarkus service is a long-running app with a dashboard, so it would need a rewrite</td>
+        <td>Our Spring Boot service is a long-running app with a dashboard, so it would need a rewrite</td>
         <td><span class="pill p-red">Poor fit</span><small>use only for side tasks</small></td></tr>
     </tbody>
   </table>
@@ -193,15 +193,15 @@ body.shownotes #notes{display:block}
   <table class="road">
     <thead><tr><th></th><th class="c-demo">Demo · now</th><th class="c-pilot">Pilot · a few practices</th><th class="c-prod">Production · 17,000+ practices</th></tr></thead>
     <tbody>
-      <tr><td>Hosting</td><td>Container Apps, 1 replica, Consumption</td><td>≥ 2 replicas, revisions for blue/green rollout</td><td>Zone-redundant environment, load-based autoscaling, EU region + standby plan</td></tr>
-      <tr><td>Identity</td><td>Demo logins, no auth on dashboard</td><td>Microsoft Entra ID for KVB staff, verified practice accounts</td><td>Role model (KVB admin / practice), SSO option, audit log</td></tr>
-      <tr><td>Data</td><td>PostgreSQL, drop-and-create at start</td><td>Versioned migrations, automated backups</td><td>Zone-redundant HA, point-in-time restore, geo-redundant backup</td></tr>
-      <tr><td>Security</td><td>Public ingress, synthetic data</td><td>Key Vault, VNet + private endpoint to DB</td><td>Front Door + WAF, Defender for Cloud, pen test, GDPR review</td></tr>
-      <tr><td>Operations</td><td>Log Analytics</td><td>Application Insights, alerts, Bicep (IaC), staging env</td><td>SLOs, runbooks, DR drill, load test for a region-wide alert</td></tr>
+      <tr><td>Hosting</td><td>Container Apps example, 1 replica, Consumption</td><td>Evaluate multiple replicas and revision rollouts</td><td>Zone-redundant environment, load-based autoscaling, EU region + standby plan</td></tr>
+      <tr><td>Identity</td><td>Staff Basic auth and practice bearer tokens</td><td>Microsoft Entra ID for KVB staff, verified practice accounts</td><td>Role model (KVB admin / practice), SSO option, audit log</td></tr>
+      <tr><td>Data</td><td>H2 demo resets; PostgreSQL prod uses Flyway</td><td>Migration review and automated backups</td><td>Zone-redundant HA, point-in-time restore, geo-redundant backup</td></tr>
+      <tr><td>Security</td><td>Ingress approval required; synthetic data</td><td>Key Vault, VNet + private endpoint to DB</td><td>Front Door + WAF, Defender for Cloud, pen test, GDPR review</td></tr>
+      <tr><td>Operations</td><td>Log Analytics in the example runbook</td><td>Application Insights, alerts, Bicep (IaC), staging env</td><td>SLOs, runbooks, DR drill, load test for a region-wide alert</td></tr>
     </tbody>
   </table>
   <div class="foot"><span>Plan B · Technical outlook</span><span>4 / 6</span></div>
-  <aside class="notes">Read it by column. Pilot is about trust: identity, secrets and migrations. Production is about resilience: zones, WAF, tested recovery. The decisive load case is a crisis, when thousands of practices answer within minutes.</aside>
+  <aside class="notes">Read it by column. Pilot is about trust: identity, secrets and migration review. Production is about resilience: zones, WAF, tested recovery. The decisive load case is a crisis, when thousands of practices answer within minutes.</aside>
 </section>
 
 <!-- 5 · Target architecture -->
@@ -234,8 +234,8 @@ body.shownotes #notes{display:block}
     <text class="tg" x="724" y="96">CONTAINER APPS ENVIRONMENT · VNET</text>
     <text class="t2" x="724" y="122">zone-redundant, EU region</text>
     <rect class="dbox" x="740" y="160" width="420" height="120" rx="16"/>
-    <text class="t1" x="950" y="208" text-anchor="middle">status-backend</text>
-    <text class="t2" x="950" y="240" text-anchor="middle">Quarkus · ≥ 2 replicas · autoscale</text>
+    <text class="t1" x="950" y="208" text-anchor="middle">planb-backend</text>
+    <text class="t2" x="950" y="240" text-anchor="middle">Spring Boot · scaling to evaluate</text>
     <rect class="dbox dash" x="740" y="330" width="420" height="120" rx="16"/>
     <text class="t1" x="950" y="378" text-anchor="middle">Push + live updates</text>
     <text class="t2" x="950" y="410" text-anchor="middle">Notification Hubs · Web PubSub</text>
@@ -278,18 +278,18 @@ body.shownotes #notes{display:block}
     </g>
   </svg>
   <div class="foot"><span>Plan B · Technical outlook</span><span>5 / 6</span></div>
-  <aside class="notes">Traffic enters through Front Door with a WAF, reaches at least two backend replicas in a zone-redundant Container Apps environment, and talks to PostgreSQL over a private endpoint. The practice app today fetches messages from the backend; push notifications and live updates are optional extensions we would evaluate in the pilot, because a crisis message should arrive without the practice polling.</aside>
+  <aside class="notes">A proposed target routes traffic through Front Door with a WAF to the backend and PostgreSQL over a private endpoint. Multiple replicas require a separate concurrency and operations assessment. Push notifications and live updates are optional extensions to evaluate in the pilot.</aside>
 </section>
 
 <!-- 6 · Recommendation -->
 <section class="slide" data-title="Next steps">
   <p class="kicker">Recommendation and next steps</p>
-  <h2>Stay on Container Apps, harden in four steps</h2>
+  <h2>Use Container Apps, harden in four steps</h2>
   <p class="lead" style="margin-bottom:26px">Lowest operating effort for a small team, same image if we ever need to move.</p>
   <div class="cols" style="grid-template-columns:1.25fr 1fr;align-items:start">
     <div class="steps">
-      <div class="step"><div><b>Authentication first</b><span>Entra ID for KVB staff, verified accounts and roles for practices.</span></div></div>
-      <div class="step"><div><b>Real database migrations</b><span>Replace drop-and-create so several replicas and updates are safe.</span></div></div>
+      <div class="step"><div><b>Strengthen identity</b><span>Evaluate Entra ID for KVB staff and roles for practices.</span></div></div>
+      <div class="step"><div><b>Verify migrations and recovery</b><span>Review Flyway migration, backup and restore before production.</span></div></div>
       <div class="step"><div><b>Infrastructure as code and private networking</b><span>Bicep, Key Vault, VNet and private endpoint to the database.</span></div></div>
       <div class="step"><div><b>Pilot in one district</b><span>Measure alert-to-answer time under load, then scale out.</span></div></div>
     </div>
