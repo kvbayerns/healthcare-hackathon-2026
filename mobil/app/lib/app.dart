@@ -47,7 +47,7 @@ class KvbStatusApp extends StatelessWidget {
       child: AuthScope(
       controller: authController,
       child: MaterialApp(
-        title: 'Statusmeldung',
+        title: 'Plan B',
         debugShowCheckedModeBanner: false,
         theme: ThemeData(
           colorScheme: base,

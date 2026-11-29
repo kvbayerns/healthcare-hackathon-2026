@@ -72,10 +72,12 @@ class _LoginScreenState extends State<LoginScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Icon(
-                        Icons.health_and_safety_outlined,
-                        size: 56,
-                        color: theme.colorScheme.primary,
+                      Image.asset(
+                        'web/icons/kvb_status_logo.png',
+                        width: 120,
+                        height: 120,
+                        fit: BoxFit.contain,
+                        semanticLabel: s.appTitle,
                       ),
                       const SizedBox(height: 16),
                       Text(

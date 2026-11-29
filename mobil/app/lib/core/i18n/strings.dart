@@ -58,7 +58,7 @@ class S {
   String _t(String de, String en) => _en ? en : de;
 
   // Allgemein
-  String get appTitle => _t('Statusmeldung', 'Status report');
+  String get appTitle => _t('Plan B', 'Plan B');
   String get switchLanguage => _t('Sprache: Englisch', 'Language: German');
   String get loading => _t('Wird geladen …', 'Loading …');
   String get logout => _t('Abmelden', 'Sign out');
