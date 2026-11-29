@@ -52,6 +52,8 @@ Querschnitt:
   Konto-Dialoge, Toast-Meldungen.
 - Demo-/Live-Modus: Kennzeichnung, `mode.switchUrl`, Simulation nur im Demo-Modus.
 - Anmeldung: `/operator/` nutzt bei aktivierter OIDC-Konfiguration Authorization Code mit PKCE und sendet `X-Operator-Auth: oidc` bei jedem Operator-API-Aufruf. Ohne OIDC-Konfiguration bleibt die Basic-Challenge für lokale Kompatibilität aktiv. `/`, `/v2` und `/v2/` leiten zum kanonischen Operator-Einstieg um.
+- Abmeldung: Im Basic-Fallback verwaltet der Browser die Zugangsdaten; eine Abmeldung
+  über die Oberfläche ist nicht verfügbar. Im OIDC-Modus beendet sie die Keycloak-Sitzung.
 - Polling (ca. 4 s) mit `since`-Cursor, Outbox (Nachricht wird erneut gesendet,
   bis das Backend mit 2xx oder 4xx antwortet), Störung schließen.
 - Speichern des Dashboard-Snapshots (serialisierte Warteschlange, Fehlermeldung

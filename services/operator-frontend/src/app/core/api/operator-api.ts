@@ -114,7 +114,6 @@ export function provideOperatorApi() {
 
 @Injectable({ providedIn: 'root' })
 export class OperatorApi {
-  private readonly document = inject(DOCUMENT);
   private readonly dashboard = inject(DashboardService);
   private readonly status = inject(StatusService);
   private readonly kvb = inject(KvbService);
@@ -122,23 +121,6 @@ export class OperatorApi {
   private readonly disruptions = inject(DisruptionsService);
   private readonly activity = inject(ActivityService);
 
-  /**
-   * Legacy sign-in uses HTTP Basic, so the server holds no session. This method is used only when
-   * runtime OIDC is disabled; it replaces cached Basic credentials with invalid ones and reopens
-   * the challenge page.
-   */
-  async logout(): Promise<void> {
-    const window = this.document.defaultView;
-    if (!window) return;
-    await new Promise<void>(resolve => {
-      const request = new window.XMLHttpRequest();
-      request.open('GET', '/auth/staff', true, 'logout', 'logout');
-      request.onloadend = () => resolve();
-      request.send();
-    });
-    try { window.sessionStorage.removeItem(CHALLENGE_KEY); } catch { /* storage unavailable */ }
-    window.location.assign('/auth/staff');
-  }
 
   getDashboardData(): Observable<DashboardData> {
     return this.dashboard.getDashboardData();

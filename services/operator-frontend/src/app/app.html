@@ -75,7 +75,15 @@
     </header>
     @if (active === 'palette') { <label>{{ store.text('Page', 'Seite') }} <input [value]="query()" (input)="query.set($any($event.target).value)" /></label><ul>@for (item of commands(); track item.page) { <li><button type="button" (click)="goto(item.page)">{{ store.text(item.en, item.de) }}</button></li> }</ul> }
     @else if (active === 'help') { <p>{{ store.demo() ? store.text('Demo data includes simulated statuses and answers.', 'Demo-Daten enthalten simulierte Status und Antworten.') : store.text('Only backend reports and answers are shown.', 'Nur Backend-Meldungen und Antworten werden angezeigt.') }} {{ store.text('Connectivity does not verify delivery or practice availability.', 'Eine Verbindung belegt weder Zustellung noch Praxisverfügbarkeit.') }}</p> }
-    @else { @if (auth.oidcEnabled()) { <p>{{ store.text('Signing out closes this operator Keycloak session.', 'Die Abmeldung beendet diese Keycloak-Sitzung.') }}</p> } @else { <p>{{ store.text('Authentication is managed by the server.', 'Die Anmeldung wird vom Server verwaltet.') }}</p> } @if (auth.signInError()) { <p role="alert">{{ auth.signInError() }}</p> }<button type="button" (click)="logout()">{{ store.text('Sign out', 'Abmelden') }}</button> }
+    @else {
+      @if (auth.oidcEnabled()) {
+        <p>{{ store.text('Signing out closes this operator Keycloak session.', 'Die Abmeldung beendet diese Keycloak-Sitzung.') }}</p>
+        @if (auth.signInError()) { <p role="alert">{{ auth.signInError() }}</p> }
+        <button type="button" (click)="logout()">{{ store.text('Sign out', 'Abmelden') }}</button>
+      } @else {
+        <p>{{ store.text('HTTP Basic credentials are managed by your browser; this page cannot sign them out.', 'HTTP-Basic-Zugangsdaten verwaltet der Browser; diese Seite kann sie nicht abmelden.') }}</p>
+      }
+    }
   </section></div> }
   @if (store.composer()) { <app-composer /> }
   @if (store.toast(); as message) { <div class="toast" role="status">{{ message }}</div> }

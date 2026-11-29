@@ -72,24 +72,3 @@ describe('staff authentication challenge', () => {
   });
 });
 
-describe('logout', () => {
-  it('overwrites the cached staff credentials with invalid ones, then reopens the sign-in page', async () => {
-    const calls: unknown[][] = [];
-    const redirects: string[] = [];
-    class FakeRequest {
-      onloadend: (() => void) | null = null;
-      open(...args: unknown[]) { calls.push(args); }
-      send() { queueMicrotask(() => this.onloadend?.()); }
-    }
-    const browserDocument = {
-      defaultView: { XMLHttpRequest: FakeRequest, sessionStorage: window.sessionStorage, location: { assign: (url: string) => redirects.push(url) } },
-    };
-    window.sessionStorage.setItem('cc-staff-challenge', '1');
-    TestBed.configureTestingModule({ providers: [provideOperatorApi(), provideHttpClientTesting(), { provide: DOCUMENT, useValue: browserDocument }] });
-    await TestBed.inject(OperatorApi).logout();
-    expect(calls).toEqual([['GET', '/auth/staff', true, 'logout', 'logout']]);
-    expect(redirects).toEqual(['/auth/staff']);
-    expect(window.sessionStorage.getItem('cc-staff-challenge')).toBeNull();
-    TestBed.resetTestingModule();
-  });
-});

@@ -1,7 +1,6 @@
 import { DOCUMENT } from '@angular/common';
 import { Component, HostListener, OnInit, computed, inject, signal } from '@angular/core';
 import { DashboardStore, type InboxItem } from './core/dashboard-store';
-import { OperatorApi } from './core/api/operator-api';
 import { OperatorAuth } from './core/operator-auth';
 import { Overview } from './features/overview/overview';
 import { Heatmap } from './features/heatmap/heatmap';
@@ -25,7 +24,6 @@ type NoticeFilter = 'all' | 'unread' | 'note' | 'status' | 'answer';
 export class App implements OnInit {
   readonly store = inject(DashboardStore);
   private readonly document = inject(DOCUMENT);
-  private readonly api = inject(OperatorApi);
   readonly auth = inject(OperatorAuth);
   readonly navGroups = [
     { en: 'Situation', de: 'Lage', items: [
@@ -107,7 +105,7 @@ export class App implements OnInit {
   }
   goto(page: string): void { this.dialog.set(null); this.store.navigate(page); }
 
-  logout(): void { if (this.auth.oidcEnabled()) void this.auth.logout(); else void this.api.logout(); }
+  logout(): void { void this.auth.logout(); }
 
   switchMode(): void {
     const destination = this.store.data()?.mode.switchUrl;

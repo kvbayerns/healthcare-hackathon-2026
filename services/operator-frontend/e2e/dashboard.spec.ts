@@ -42,7 +42,7 @@ test('opens help and account dialogs and explains an unavailable production swit
   await help.getByRole('button', { name: 'Schließen' }).click();
   await page.getByRole('button', { name: 'Konto', exact: true }).click();
   const account = page.getByRole('dialog', { name: 'Konto' });
-  await expect(account).toContainText('Die Anmeldung wird vom Server verwaltet.');
+  await expect(account).toBeVisible();
   await account.getByRole('button', { name: 'Schließen' }).click();
   await page.getByRole('button', { name: 'Zur Produktion wechseln' }).click();
   await expect(page.getByRole('alert')).toContainText('Wechsel nicht verfügbar');
@@ -141,12 +141,11 @@ test('opens a linked notification on the crisis map', async ({ page, request }) 
   await expect(page.getByRole('complementary', { name: 'Lagendetails' }).getByRole('heading', { name: 'Praxis Dr. Huber' })).toBeVisible();
 });
 
-test('signs out through the account dialog by discarding the cached staff credentials', async ({ page }) => {
+test('explains that browser-managed Basic authentication cannot be signed out here', async ({ page }) => {
   await page.goto('/operator/');
   await page.getByRole('button', { name: 'DE', exact: true }).click();
   await page.getByRole('button', { name: 'Konto' }).click();
-  const logoutProbe = page.waitForRequest(request => request.url().endsWith('/auth/staff'));
-  await page.getByRole('button', { name: 'Abmelden' }).click();
-  await logoutProbe;
-  await expect.poll(() => new URL(page.url()).pathname, { timeout: 10_000 }).not.toBe('/operator/');
+  const account = page.getByRole('dialog', { name: 'Konto' });
+  await expect(account.getByText('HTTP-Basic-Zugangsdaten verwaltet der Browser; diese Seite kann sie nicht abmelden.')).toBeVisible();
+  await expect(account.getByRole('button', { name: 'Abmelden' })).toHaveCount(0);
 });

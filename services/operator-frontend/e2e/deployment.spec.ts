@@ -25,12 +25,10 @@ test('limits the SPA fallback to operator navigation and preserves backend route
   expect(missingAsset.status()).toBe(404);
   expect((await request.get('/q/health/ready')).status()).toBe(200);
   expect((await request.get('/api/dashboard/data')).status()).toBe(200);
-  const legacy = await request.get('/');
-  expect(legacy.status()).toBe(200);
-  expect(await legacy.text()).not.toContain('<base href="/operator/">');
-  const practice = await request.get('/praxis/');
-  expect(practice.status()).toBe(200);
-  expect(await practice.text()).not.toContain('<base href="/operator/">');
+  const legacy = await request.get('/', { maxRedirects: 0 });
+  expect(legacy.status()).toBe(302);
+  expect(legacy.headers()['location']).toMatch(/\/operator\/$/);
+  expect((await request.get('/praxis/')).status()).toBe(404);
 
   expect((await fetch(new URL('/api/dashboard/data', baseURL))).status).toBe(401);
   expect((await fetch(new URL('/auth/staff', baseURL))).status).toBe(401);
