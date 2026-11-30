@@ -12,6 +12,10 @@ include: package:flutter_lints/flutter.yaml
 analyzer:
   exclude:
     - build/**
+    # Generated OpenAPI client (tool/generate_practice_api.sh) – not hand-edited,
+    # so analyzer findings there cannot be fixed. Lint it again by removing this
+    # line and running `flutter analyze` after regenerating.
+    - lib/generated/**
     - android/**
     - ios/**
     - web/**
