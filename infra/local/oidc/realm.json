@@ -1,0 +1,83 @@
+{
+  "realm": "kvb-demo",
+  "enabled": true,
+  "displayName": "KVB local demo",
+  "roles": {
+    "client": {
+      "operator-api": [
+        { "name": "operator", "description": "Operator dashboard access" }
+      ]
+    }
+  },
+  "clients": [
+    {
+      "clientId": "operator-api",
+      "name": "Operator API",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "bearerOnly": true,
+      "publicClient": false,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false
+    },
+    {
+      "clientId": "operator-web",
+      "name": "Operator Dashboard (local demo)",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "http://localhost:8080/operator/*",
+        "http://localhost:18082/operator/*",
+        "http://127.0.0.1:18082/operator/*"
+      ],
+      "webOrigins": [
+        "http://localhost:8080",
+        "http://localhost:18082",
+        "http://127.0.0.1:18082"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      },
+      "protocolMappers": [
+        {
+          "name": "operator-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.client.audience": "operator-api",
+            "id.token.claim": "false",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "false"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "operatordemo",
+      "enabled": true,
+      "email": "operator.demo@example.invalid",
+      "emailVerified": true,
+      "firstName": "Operator",
+      "lastName": "Demo",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "operator-demo-password",
+          "temporary": false
+        }
+      ],
+      "clientRoles": {
+        "operator-api": ["operator"]
+      }
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+<section class="new-campaign" aria-labelledby="new-campaign-title">
+  <h1 id="new-campaign-title">{{ store.text('Create new', 'Neu anlegen') }}</h1>
+  <p>{{ store.text('Choose the type of campaign you want to create.', 'Wählen Sie die Art der Kampagne, die Sie anlegen möchten.') }}</p>
+  <div class="campaign-actions">
+    <button type="button" (click)="store.openComposer('request')">{{ store.text('Create status request', 'Statusabfrage anlegen') }}</button>
+    <button type="button" (click)="store.openComposer('survey')">{{ store.text('Create survey', 'Umfrage anlegen') }}</button>
+    <button type="button" (click)="store.openComposer('message')">{{ store.text('Create information', 'Information anlegen') }}</button>
+    <button type="button" (click)="store.openComposer('capacity')">{{ store.text('Create capacity request', 'Kapazitätsabfrage anlegen') }}</button>
+  </div>
+</section>

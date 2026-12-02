@@ -1,0 +1,24 @@
+:host { display: block; }
+.overview { display: grid; grid-template-columns: minmax(15rem, 1fr) minmax(22rem, 1.7fr) minmax(15rem, 1fr); gap: 1.25rem; align-items: start; }
+.stack { display: grid; gap: 1.25rem; min-width: 0; }
+h2 { font-size: 1rem; }
+.task { display: flex; align-items: center; justify-content: space-between; gap: 1rem; width: calc(100% + 1.2rem); margin: 0 -.6rem; padding: .7rem .6rem; border: 0; border-radius: var(--radius-sm); background: transparent; text-align: left; box-shadow: none; }
+.task + .task { border-top: 1px solid var(--border); border-radius: 0; }
+.task strong { min-width: 2.2rem; padding: .15rem .55rem; border-radius: 99px; background: var(--selected); color: var(--link); text-align: center; font-variant-numeric: tabular-nums; }
+.reports { list-style: none; padding: 0; margin: 0 0 .9rem; }
+.reports li { display: flex; justify-content: space-between; gap: .75rem; padding: .55rem 0; border-bottom: 1px solid var(--border); font-size: .9rem; }
+.reports li:last-child { border-bottom: 0; }
+.kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; }
+.kpis .card { color: var(--subtle); font-size: .85rem; }
+.value { display: block; color: var(--fg); font-size: 2rem; font-weight: 700; line-height: 1.1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.availability { margin: 0 0 .75rem; }
+.availability div { display: flex; justify-content: space-between; gap: 1rem; padding: .45rem 0; border-bottom: 1px solid var(--border); }
+.availability dt { font-size: .9rem; color: var(--fg); }
+.note { font-size: .82rem; }
+.donut { display: block; width: min(9.5rem, 100%); margin: .25rem auto 1rem; }
+svg { width: 100%; }
+.history { display: flex; flex-wrap: wrap; gap: .4rem 1.2rem; padding-left: 1.2rem; color: var(--subtle); font-size: .85rem; }
+.actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.actions button { flex: 1; }
+@media (max-width: 1200px) { .overview { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 700px) { .overview { grid-template-columns: minmax(0, 1fr); } }

@@ -1,0 +1,63 @@
+#Maven
+target/
+pom.xml.tag
+pom.xml.releaseBackup
+pom.xml.versionsBackup
+release.properties
+.flattened-pom.xml
+
+# Eclipse
+.project
+.classpath
+.settings/
+bin/
+
+# IntelliJ
+.idea
+*.ipr
+*.iml
+*.iws
+
+# NetBeans
+nb-configuration.xml
+
+# Visual Studio Code
+.vscode
+.factorypath
+
+# OSX
+.DS_Store
+
+# Vim
+*.swp
+*.swo
+
+# patch
+*.orig
+*.rej
+
+# Local environment
+.env
+
+# Quarkus build and local database artifacts
+/.quarkus/
+*.mv.db
+*.trace.db
+*.lock.db
+
+# Plugin directory
+/.quarkus/cli/plugins/
+# TLS Certificates
+.certs/
+
+# openapi-generator bookkeeping
+.openapi-generator/
+
+# Built web version of the practice app (scripts/build-web-app.sh)
+src/main/resources/META-INF/resources/app/
+
+# JavaScript operator regression-test dependencies
+node_modules/
+
+# Persistent dev database (H2 file)
+/data/

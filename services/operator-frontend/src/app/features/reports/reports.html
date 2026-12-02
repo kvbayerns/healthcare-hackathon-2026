@@ -1,0 +1,40 @@
+<header class="page-header"><div><h1>{{ store.text('Reports & Statistics', 'Berichte & Statistik') }}</h1><p>{{ store.text('Availability by region, district and specialty', 'Verfügbarkeit nach Region, Landkreis und Fachgruppe') }}</p></div></header>
+<div class="filters">
+  <label>{{ store.text('Region', 'Region') }} <select [value]="scope()" (change)="setRegion($event)">
+    <option value="all">{{ store.text('All regions', 'Alle Regionen') }}</option>
+    @for (region of regions(); track region.index) { <option [value]="region.index">{{ region.name }}</option> }
+  </select></label>
+  <label>{{ store.text('Specialty', 'Fachgruppe') }} <select [value]="specialty()" (change)="setSpecialty($event)">
+    <option value="all">{{ store.text('All specialties', 'Alle Fachgruppen') }}</option>
+    @for (specialty of store.data()?.specialties ?? []; track $index) { <option [value]="$index">{{ store.text(specialty[0], specialty[1]) }}</option> }
+  </select></label>
+  <div role="group" [attr.aria-label]="store.text('View', 'Ansicht')">
+    <button type="button" [attr.aria-pressed]="!table()" (click)="table.set(false)">{{ store.text('Charts', 'Diagramme') }}</button>
+    <button type="button" [attr.aria-pressed]="table()" (click)="table.set(true)">{{ store.text('Table', 'Tabelle') }}</button>
+  </div>
+</div>
+<section aria-labelledby="summary"><h2 id="summary">{{ store.text('Summary', 'Zusammenfassung') }}</h2>
+  <dl class="summary"><div><dt>{{ store.text('Practice locations', 'Praxisstandorte') }}</dt><dd>{{ totals().total }}</dd></div>
+  <div><dt>{{ store.text('Available', 'Verfügbar') }}</dt><dd>{{ totals().available }} ({{ percent(totals().available, totals().total) }}%)</dd></div>
+  <div><dt>{{ store.text('Not available', 'Nicht verfügbar') }}</dt><dd>{{ totals().unavailable }}</dd></div>
+  <div><dt>{{ store.text('Unknown', 'Unbekannt') }}</dt><dd>{{ totals().unknown }}</dd></div>
+  <div><dt>{{ store.text('Doctors', 'Ärzte') }}</dt><dd>{{ doctorCount() }}</dd></div></dl>
+</section>
+@if (table()) {
+<section><h2>{{ store.text('Table view', 'Tabellenansicht') }}</h2><div class="table-scroll"><table><thead><tr><th scope="col">{{ store.text('Region', 'Region') }}</th><th scope="col">{{ store.text('Practices', 'Praxen') }}</th><th scope="col">{{ store.text('Available', 'Verfügbar') }}</th><th scope="col">{{ store.text('Not available', 'Nicht verfügbar') }}</th><th scope="col">{{ store.text('Unknown', 'Unbekannt') }}</th><th scope="col">% {{ store.text('Available', 'Verfügbar') }}</th></tr></thead><tbody>
+@for (region of regions(); track region.index) { <tr><th scope="row">{{ region.name }}</th><td>{{ region.counts.total }}</td><td>{{ region.counts.available }}</td><td>{{ region.counts.unavailable }}</td><td>{{ region.counts.unknown }}</td><td>{{ percent(region.counts.available, region.counts.total) }}%</td></tr> }
+</tbody></table></div></section>
+} @else {
+<div class="charts">
+<section><h2>{{ store.text('Availability by government region', 'Verfügbarkeit nach Regierungsbezirk') }}</h2>
+@for (region of regions(); track region.index) { @if (region.counts.total) { <div class="chart-row"><button type="button" (click)="store.setScope('' + region.index)" [attr.aria-pressed]="scope() === '' + region.index">{{ region.name }}</button><meter min="0" max="100" [value]="percent(region.counts.available, region.counts.total)" [attr.aria-label]="region.name"></meter><span>{{ percent(region.counts.available, region.counts.total) }}% ({{ region.counts.available }}/{{ region.counts.total }})</span><span>{{ store.text('Not available', 'Nicht verfügbar') }}: {{ region.counts.unavailable }} · {{ store.text('Unknown', 'Unbekannt') }}: {{ region.counts.unknown }}</span></div> } }
+@if (scope() !== 'all') { <button type="button" (click)="store.setScope('all')">{{ store.text('Show all of Bavaria', 'Ganz Bayern anzeigen') }}</button> }</section>
+<section><h2>{{ store.text('Most affected districts', 'Am stärksten betroffene Landkreise') }}</h2>
+@for (district of districts(); track district.cell) { <div class="chart-row"><span>{{ district.name }}</span><meter min="0" max="100" [value]="percent(district.counts.unavailable, district.counts.total)" [attr.aria-label]="district.name"></meter><span>{{ district.counts.unavailable }}/{{ district.counts.total }} ({{ percent(district.counts.unavailable, district.counts.total) }}%)</span></div> } @empty { <p>{{ store.text('No data for this filter.', 'Keine Daten für diesen Filter.') }}</p> }</section>
+<section><h2>{{ store.text('Doctors available by specialty', 'Verfügbare Ärzte nach Fachgruppe') }}</h2><p>{{ store.text('Doctors grouped by their practice location status, not individual treatment capacity.', 'Ärzte nach Status ihres Praxisstandorts, nicht nach individueller Behandlungskapazität.') }}</p>
+@for (item of specialties(); track item.index) { <div class="chart-row"><button type="button" [attr.aria-pressed]="specialty() === '' + item.index" (click)="toggleSpecialty(item.index)">{{ item.name }}</button><meter min="0" max="100" [value]="percent(item.counts.available, item.counts.total)" [attr.aria-label]="item.name"></meter><span>{{ item.counts.available }}/{{ item.counts.total }} ({{ percent(item.counts.available, item.counts.total) }}%)</span></div> }</section>
+<section><h2>{{ store.text('Availability trend', 'Verfügbarkeitsverlauf') }}</h2><p>{{ store.text('Earlier to now, percentage of practices available:', 'Früher bis jetzt, Anteil verfügbarer Praxen:') }}</p><ol>@for (value of trend(); track $index) { <li><meter min="0" max="100" [value]="value" [attr.aria-label]="store.text('Availability', 'Verfügbarkeit')"></meter> {{ value }}%</li> }</ol></section>
+</div>
+@if (request(); as r) { <section><h2>{{ store.text('Latest status request', 'Letzte Statusabfrage') }}</h2><p>{{ r.title }}</p><dl><dt>{{ store.text('Targeted', 'Adressiert') }}</dt><dd>{{ r.total }}</dd><dt>{{ store.text('Responded', 'Geantwortet') }}</dt><dd>{{ r.responded }}</dd><dt>{{ store.text('Can work', 'Arbeitsfähig') }}</dt><dd>{{ r.available }}</dd></dl></section> }
+@if (survey(); as s) { <section><h2>{{ store.text('Latest survey', 'Letzte Umfrage') }}</h2><p>{{ s.title }}</p><dl><dt>{{ store.text('Yes', 'Ja') }}</dt><dd>{{ percent(s.counts.yes, s.total) }}% ({{ s.counts.yes }})</dd><dt>{{ store.text('No', 'Nein') }}</dt><dd>{{ percent(s.counts.no, s.total) }}% ({{ s.counts.no }})</dd><dt>{{ store.text('Unaware', 'Unklar') }}</dt><dd>{{ percent(s.counts.unaware, s.total) }}% ({{ s.counts.unaware }})</dd><dt>{{ store.text('No response', 'Keine Antwort') }}</dt><dd>{{ percent(s.counts.pending, s.total) }}% ({{ s.counts.pending }})</dd></dl></section> }
+}

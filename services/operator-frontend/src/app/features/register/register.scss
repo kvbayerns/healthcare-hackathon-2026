@@ -1,0 +1,9 @@
+.card { display: grid; gap: 1rem; }
+.bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; }
+form { display: flex; flex: 1; justify-content: flex-end; gap: .5rem; max-width: 30rem; }
+form input { flex: 1; min-width: 0; }
+nav { display: flex; align-items: center; justify-content: center; gap: .75rem; color: var(--subtle); font-size: .88rem; }
+.state { display: inline-flex; align-items: center; gap: .35rem; padding: .15rem .6rem; border-radius: 99px; background: var(--surface-2); color: var(--subtle); font-size: .8rem; font-weight: 600; }
+.state::before { content: ''; width: .45rem; height: .45rem; border-radius: 50%; background: currentColor; }
+.state.available { background: var(--success-bg); color: var(--success); }
+.state.unavailable { background: var(--danger-bg); color: var(--danger); }

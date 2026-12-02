@@ -1,10 +1,11 @@
 # Anforderungen der Praxis-App an die API-Spezifikation
 
-Stand: 27.11.2026. Von: App-Team (Seong, Leon). Für: API-Spezifikation (Backend/Dashboard).
-
-Diese Liste sagt, **was die App von der API braucht**. Wie die Endpunkte genau
-heißen, entscheidet die Spezifikation. Die App baut ihre Funktionen gegen
-Demo-Daten und passt nach der Spezifikation nur die HTTP-Schicht an.
+Diese Anforderungsliste dokumentiert den Planungsstand vom 27.11.2026, nicht
+den vollständigen Implementierungsstand. Das aktive Backend ist Spring Boot in
+`services/planb_backend/`; die verbindlichen Endpunkte stehen in
+[`practice-openapi.yaml`](practice-openapi.yaml) und
+[`operator-openapi.yaml`](operator-openapi.yaml). Noch offene Funktionen sind
+in der [App-Anleitung](../mobil/app/README.md#not-built-yet) aufgeführt.
 
 ## Was die App ist (Entscheidung 27.11.)
 

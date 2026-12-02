@@ -1,0 +1,13 @@
+services:
+  backend:
+    build:
+      context: ../..
+      dockerfile: archive/status-backend/Dockerfile
+    environment:
+      STAFF_AUTH_USERNAME: ${STAFF_AUTH_USERNAME:?Set STAFF_AUTH_USERNAME}
+      STAFF_AUTH_PASSWORD: ${STAFF_AUTH_PASSWORD:?Set STAFF_AUTH_PASSWORD}
+      # Local demo only. Never enable short passwords in a real deployment.
+      INSTHEALTHCOM_DEMO_ALLOW_SHORT_PASSWORDS: "true"
+      DASHBOARD_OTHER_MODE_URL: ${DASHBOARD_OTHER_MODE_URL:-}
+    ports:
+      - "${LOCAL_HTTP_HOST:-127.0.0.1}:${LOCAL_HTTP_PORT:-8080}:8080"

@@ -13,11 +13,11 @@ In situations of natural, medical or political crises, we - the associations of 
 
 ## Project summary
 
-**CrisisConnect** has two parts that talk to the same backend:
+**Plan B** has two parts that talk to the same backend:
 
-- **Practice app** (Flutter, [`CrisisConnect-App/apps/mobile`](CrisisConnect-App/apps/mobile/README.md)): a practice reads KVB
+- **Practice app** (Flutter, [`mobil/app`](mobil/app/README.md)): a practice reads KVB
   messages, answers KVB surveys and reports a disruption, even when the office computers
-  are down. Start there: [how to run it and install it on a phone](CrisisConnect-App/apps/mobile/README.md).
+  are down. Start there: [how to run it and install it on a phone](mobil/app/README.md).
 - **KVB dashboard** (web): a live map of Bavarian practices. When a practice reports a
   disruption, KVB staff see where it is, draw the affected area, and with one click ask
   every practice within a chosen radius *"Can you work?"*. Answers come back live and
@@ -27,78 +27,203 @@ In situations of natural, medical or political crises, we - the associations of 
 |---|---|
 | ![KVB webapp overview](screenshots/kvb-webapp/uebersicht.jpg) | ![Doctors app screenshot](screenshots/doctors-app/Screenshot_20261128-093846.png) |
 
-## Run the dashboard on your laptop
+## Start Plan B locally: step by step
 
-> **Demo database reset:** Every backend start recreates the managed tables and
-> deletes dashboard and mobile demo data, including messages and answers. This
-> also applies to PostgreSQL. Use a dedicated demo database, never a shared or
-> production database.
+This starts the Spring Boot backend and dashboard, then connects a practice app.
+The default demo uses in-memory H2 and synthetic data; **all demo changes and
+accounts are lost when the backend stops**. The production profile uses
+PostgreSQL and never loads demo data. Do not use real patient data or production credentials.
 
-You need **Java 21 or newer** ([Temurin 21](https://adoptium.net); on macOS
-`brew install --cask temurin@21`). No Docker, no database, no Azure.
+### 1. Install the prerequisites
+
+- Git, Java 25 or newer, Node.js 22.22.3–22.x, 24.15.0–24.x or 26+, npm and curl. Maven is
+  provided by the repository's wrapper; Docker and a separate database are not needed.
+- For the practice app: [Flutter](https://docs.flutter.dev/get-started/install)
+  with Dart 3.13.7 or newer, plus Chrome, an emulator/simulator, or a connected
+  phone. Run `flutter doctor` and follow its device-specific setup instructions.
+- An internet connection for the first dependency download and the dashboard's
+  map library, tiles and fonts.
+
+Check your installation:
+
+```bash
+java -version
+node --version
+npm --version
+flutter --version
+flutter devices
+```
+
+### 2. Get the repository
+
+If you do not have the repository yet, clone it and enter the directory:
 
 ```bash
 git clone https://github.com/hackathon-white-fish-26/challenge-02-kv-bayern.git
 cd challenge-02-kv-bayern
-./scripts/run-dashboard.sh            # Windows: scripts\run-dashboard.cmd
 ```
 
-The first start downloads dependencies (a few minutes). Then open:
+If it is already cloned, open a terminal in its root directory instead.
 
-| Page | URL |
-|---|---|
-| KVB dashboard | <http://localhost:8080/> |
-| Live crisis map | <http://localhost:8080/#live> |
-| API docs (Swagger) | <http://localhost:8080/q/swagger-ui> |
+### 3. Configure staff access and start the backend
 
-Stop with `Ctrl+C`. Data is in memory and resets on restart.
-
-**Show it to teammates on the same Wi-Fi:** start with `./scripts/run-dashboard.sh --share`;
-it prints the address to share (e.g. `http://10.39.0.210:8080/`). There is no login yet,
-so only share on a network you trust. macOS may ask to allow Java through the firewall.
-
-**Troubleshooting**
-
-- *"Java 21 or newer is required"*: install it, or point `JAVA_HOME` at an installed JDK 21+.
-- *Port 8080 in use*: stop the other server, or run
-  `cd services/status-backend && ./mvnw quarkus:dev -Dquarkus.http.port=8081`.
-- *Map is empty*: the map, fonts and map library load from the internet.
-
-## Two-minute demo
-
-1. **Live Crisis Map** → **+ New incident** → pick a type → click the practice that
-   reported the crisis (it becomes the purple starting point) → set the radius → **Activate**.
-2. **Can you work?** sends a status request to every practice inside the area, plus a
-   1 km watch zone. Replies arrive live and recolour the map.
-3. **Send message / status request** (Overview, or `⌘K`): choose a centre and a range in
-   km, see who is in range and how available they are, then send.
-4. **Reports & Statistics**: availability by region, most affected districts, specialties
-   and trend. Click a bar to filter, or open the district on the map.
-5. Toggle **dark mode** (moon icon), **3D terrain** and **DE/EN**.
-
-## Connect the practice app
-
-With the dashboard running, start the app against it. Create a practice account
-with `POST /api/kvb/accounts` in the [API docs](http://localhost:8080/q/swagger-ui)
-and use those credentials for backend login:
+Choose a staff password for this local demo. There are no default staff
+credentials. In a Bash terminal on macOS or Linux:
 
 ```bash
-cd CrisisConnect-App/apps/mobile
+export STAFF_AUTH_USERNAME=staffdemo
+read -r -s -p 'Staff password: ' STAFF_AUTH_PASSWORD; echo
+export STAFF_AUTH_PASSWORD
+./scripts/run-dashboard.sh
+```
+
+On macOS's default zsh, enter `bash` first. The password prompt keeps it out of
+shell history. On Windows, use PowerShell in the repository root:
+
+```powershell
+$env:STAFF_AUTH_USERNAME = 'staffdemo'
+$securePassword = Read-Host 'Staff password' -AsSecureString
+$env:STAFF_AUTH_PASSWORD = [System.Net.NetworkCredential]::new('', $securePassword).Password
+.\scripts\run-dashboard.cmd
+```
+
+The first start downloads dependencies and may take a few minutes. Leave this
+terminal running. For a phone on the same Wi-Fi, use `./scripts/run-dashboard.sh
+--share` instead, or `.\scripts\run-dashboard.cmd --share` on Windows. The
+script prints the network address; Windows users can find their IP with
+`ipconfig`. This exposes unencrypted HTTP and credentials to the local network:
+use only a trusted network and synthetic data.
+For production HTTPS configuration, see the [deployment guide](docs/azure-container-apps-deployment.md)
+and [practice app](mobil/app/README.md#2-connect-it-to-the-dashboard--backend) instructions.
+
+### 4. Open the dashboard
+
+Open <http://localhost:8080/operator/> and sign in with `staffdemo` and the staff
+password from step 3. Use **Crisis map** in the navigation to open the live map.
+If the dashboard cannot load, check the backend terminal for startup errors.
+For compatibility, `/` and `/v2` (or `/v2/`) redirect to the Angular dashboard at `/operator/`.
+
+Optional: To use Keycloak OIDC in `/operator/`, start the local demo realm and enable the runtime configuration before starting the backend:
+
+```bash
+docker compose --project-name planb-oidc-demo -f infra/local/oidc/compose.yaml up -d
+export OPERATOR_OIDC_ENABLED=true
+export OPERATOR_OIDC_AUTHORITY=http://localhost:8180/realms/kvb-demo
+export OPERATOR_OIDC_CLIENT_ID=operator-web
+export OPERATOR_OIDC_ISSUER_URI=http://localhost:8180/realms/kvb-demo
+export OPERATOR_OIDC_JWK_SET_URI=http://localhost:8180/realms/kvb-demo/protocol/openid-connect/certs
+export OPERATOR_OIDC_AUDIENCE=operator-api
+./scripts/run-dashboard.sh
+```
+
+Sign in to the Angular dashboard with the synthetic local account `operatordemo` / `operator-demo-password`. This realm is for local testing only; never use its credentials in production. OIDC sign-out applies to `/operator/`. Stop the local identity provider with `docker compose --project-name planb-oidc-demo -f infra/local/oidc/compose.yaml down --volumes`.
+
+### 5. Create a practice account
+
+Open a second terminal in the repository root. On Windows, use Git Bash for
+this command. It prompts for the same **staff** password; the request creates
+separate practice credentials and includes the required CSRF header:
+
+```bash
+curl -fsS --user staffdemo \
+  -H 'Content-Type: application/json' \
+  -H 'X-Requested-With: XMLHttpRequest' \
+  --data '{"username":"praxis_demo","practiceName":"Praxis Dr. Huber"}' \
+  http://localhost:8080/api/kvb/accounts
+```
+
+The JSON response contains `username` and a generated `password`. Use those
+for the app login; do not commit or share the response. Creating the same
+username again issues a new password. After a backend restart, create the
+account again because the demo database is reset.
+
+### 6. Start and sign in to the practice app
+
+In the second terminal, start a simulator/emulator or connect a device, then:
+
+```bash
+cd mobil/app
 flutter pub get
+flutter devices
 flutter run --dart-define=API_BASE_URL=http://localhost:8080/ --dart-define=MESSAGES_FROM_BACKEND=true
 ```
 
-Use `http://10.0.2.2:8080/` for the Android emulator, or the `--share` address for a real
-phone. A status request sent from the dashboard appears in the app; the app's answer and
-any disruption report can be sent to the backend. With an empty server address the app
-runs offline in demo mode (`praxis` / `praxis`). Details: [practice app README](CrisisConnect-App/apps/mobile/README.md).
+Choose a device if Flutter asks. In the login screen, verify **Server-Adresse**:
+use `http://localhost:8080/` for Chrome or an iOS simulator on the backend
+machine, `http://10.0.2.2:8080/` for the Android emulator, or the network address
+printed in step 3 for a real device. For an iPhone, use the Mac's `.local` host
+name as described in the [practice app guide](mobil/app/README.md#3-install-on-a-real-iphone).
+Then sign in with `praxis_demo` and the generated practice password. A previously
+saved server address takes precedence over the build-time default; change it in
+the login screen if necessary. An empty address selects the separate offline demo
+(`praxis` / `praxis`), not the backend account.
+
+### 7. Check the connection and stop
+
+In the dashboard, open **Message Campaigns → New survey**, select **Practices**
+and **Add all app practices**, then send the survey. The practice app polls for
+messages approximately every five seconds. Answer the survey in the app and
+check its response in the dashboard. Demo simulations are labelled and are not
+real practice responses.
+
+Stop Flutter with `q` in its terminal and the backend with `Ctrl+C` in its
+terminal. On restart, repeat steps 3–6 to recreate the demo account.
+
+### Optional: build the practice app for separate web hosting
+
+With Flutter installed, build the standalone web artifact from the repository root:
+
+```bash
+./scripts/build-web-app.sh
+```
+
+The build is written to `mobil/app/build/web`; it is not copied into or served
+by the backend. The backend's only browser app is the Angular operator frontend
+at <http://localhost:8080/operator/>. The practice workflow remains available
+in the native Flutter app; a browser build must be hosted separately and
+configured to reach the backend API.
+
+**Troubleshooting:**
+
+- Java or Flutter not found: finish installation and reopen the terminal; use
+  `JAVA_HOME` if the wrong JDK is selected.
+- Port 8080 in use: stop the other server, or run `cd services/planb_backend &&
+  ./mvnw spring-boot:run -Dspring-boot.run.arguments=--server.port=8081` and use
+  port 8081 for the dashboard and account request.
+- Phone cannot connect: confirm both devices are on the same trusted network,
+  use `--share`, check the firewall and use the backend machine's address rather
+  than the phone's `localhost`. Android release builds require HTTPS; use the
+  default debug build for the local HTTP demo.
+- `401` on staff access: check the staff username/password and restart with the
+  environment variables set. A practice login requires the separate account from
+  step 5. A `403` on a staff write requires the `X-Requested-With` header.
+- Map is empty: check internet access to the map tiles; the practice list remains available.
+
+## Two-minute demo
+
+1. **Crisis map** → **New incident** → choose a type and select a practice or
+   enter coordinates → set the radius → **Activate incident**.
+2. **Status request** opens the composer for practices inside the area, optionally
+   including a 1 km watch zone. Demo responses are clearly marked; actual app
+   replies remain separate.
+3. **Create new** opens a campaign composer. Choose recipients by region,
+   distance or individual practice and review them before sending.
+4. **Reports & statistics** shows availability by region, district and specialty.
+5. Toggle **Theme**, **3D terrain** and **DE/EN**.
+
 
 ## API contract
 
-The app and dashboard share one backend and one contract:
-[`contracts/openapi.yaml`](contracts/openapi.yaml) (machine-readable) and
-[`contracts/mobile-api.md`](contracts/mobile-api.md) (decisions, in German).
-Change the contract first, then app and backend.
+The app and operator dashboard have separate machine-readable contracts:
+[`contracts/practice-openapi.yaml`](contracts/practice-openapi.yaml) and
+[`contracts/operator-openapi.yaml`](contracts/operator-openapi.yaml).
+The Spring Boot build merges both contracts and uses OpenAPI Generator 7.28.0's
+`spring` server generator for the interfaces implemented by the Spring MVC service.
+The Angular dashboard calls the operator API; `services/operator-client` provides
+contract merging and validation. The Flutter practice client is generated from
+the practice contract using the same generator version. Domain decisions are in
+[`contracts/mobile-api.md`](contracts/mobile-api.md); change the relevant contract
+first when changing an endpoint.
 
 | Who | Endpoints |
 |---|---|
@@ -108,26 +233,66 @@ Change the contract first, then app and backend.
 ## Repository structure
 
 ```text
-CrisisConnect-App/apps/mobile/ Flutter practice app
-services/status-backend/      Quarkus API + KVB dashboard (static files in src/main/resources/META-INF/resources)
+mobil/app/                    Flutter practice app
+services/planb_backend/       Spring Boot API + KVB dashboard (default backend)
+archive/status-backend/       Historical Quarkus service for comparison
 contracts/                    Shared API contract (OpenAPI + decisions)
 docs/                         Challenge docs, handover spec, crisis-map concept
-scripts/                      run-dashboard.sh/.cmd, build_bavaria_data.py
+services/operator-client/     contract merge and validation tooling
+services/operator-frontend/   Angular operator dashboard and integration tests
+scripts/                      Local start, Flutter web build and data helpers
 testdata/synthetic/           Synthetic-only demo and test data
 infra/local/                  Local development infrastructure
 presentation/                 Final slides and demo materials
 ```
 
-More on the backend (tests, Docker + PostgreSQL setup, dashboard files):
-[`services/status-backend/README.md`](services/status-backend/README.md).
+The default backend runs with `cd services/planb_backend && ./mvnw spring-boot:run`.
+For a packaged demo without running tests, use `./mvnw -DskipTests package` and
+`java -jar target/planb-backend.jar` in that directory. Configure staff credentials
+as in step 3. The [Azure deployment guide](docs/azure-container-apps-deployment.md)
+describes the Spring Boot PostgreSQL production profile. The original Quarkus service
+is retained under [`archive/status-backend/`](archive/status-backend/) for comparison;
+its documentation is historical.
+
+## Backend tests
+
+From the repository root, with Java 25+, Node.js 22.22.3–22.x, 24.15.0–24.x or 26+ and a
+running Docker-compatible container runtime:
+
+```bash
+(cd services/planb_backend && ./mvnw verify)
+(cd services/operator-client && npm ci && npm run test:contracts)
+```
+
+`verify` runs the Spring HTTP tests and PostgreSQL/Flyway integration tests using
+isolated Testcontainers, including a packaged production-profile restart. It needs
+Docker even though the local H2 demo does not. The contract test starts the JAR
+produced by `verify` against an isolated in-memory demo database.
+
+The Angular dashboard tests run separately against an isolated demo backend:
+
+```bash
+cd services/operator-frontend
+npm ci
+npm test
+npx playwright install chromium
+npx playwright test
+npm run test:oidc
+npm run build
+```
+
+The default Playwright run packages and starts its own H2-backed demo server. Map tiles require
+network access; the incident and practice lists remain usable without them. `npm run test:oidc`
+starts an isolated local Keycloak realm and Spring backend, then checks OIDC login, an API read,
+CSRF rejection/acceptance and OIDC logout; it requires Docker and stops its Keycloak container.
 
 ## Data, privacy and limits
 
-- **Practice locations and specialties are real** (© OpenStreetMap contributors, ODbL,
-  snapshot 27 Nov 2026), and so are the 96 Bavarian districts. **Names, doctors and
-  availability are fictional.** OSM covers about 7,200 of KVB's 17,000+ practices.
+- The demo register uses OpenStreetMap locations and specialties (© OpenStreetMap
+  contributors, ODbL, snapshot 27 Nov 2026) and 96 real Bavarian districts.
+  Practice and doctor names are fictional; seeded availability is not live evidence.
 - No patient data. Never commit real personal data, credentials or tokens.
-- The KVB dashboard and administrative endpoints are not authenticated; demo on trusted networks only.
+- The `/operator/` dashboard uses OIDC bearer tokens when enabled and retains the Basic fallback when OIDC is disabled. `/`, `/v2` and `/v2/` redirect to `/operator/`; the practice app uses a separate device Bearer token. Use HTTPS and trusted proxy configuration outside local demos.
 
 ## Demo
 

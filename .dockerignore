@@ -1,0 +1,24 @@
+# Build context contains only the contracts and service sources needed by Docker.
+**
+!contracts/
+!contracts/**
+!services/
+!services/operator-client/
+!services/operator-client/**
+!services/operator-frontend/
+!services/operator-frontend/**
+!services/planb_backend/
+!services/planb_backend/pom.xml
+!services/planb_backend/src/
+!services/planb_backend/src/main/
+!services/planb_backend/src/main/**
+**/node_modules/
+**/.angular/
+**/dist/
+services/operator-frontend/src/app/core/api/generated/
+services/operator-frontend/coverage/
+services/operator-frontend/out-tsc/
+services/operator-frontend/playwright-report/
+services/operator-frontend/test-results/
+**/target/
+**/.env

@@ -1,0 +1,15 @@
+# Build the archived service from the repository root without local artifacts.
+**
+!contracts/
+!contracts/**
+!services/
+!services/operator-client/
+!services/operator-client/**
+!archive/
+!archive/status-backend/
+!archive/status-backend/pom.xml
+!archive/status-backend/src/
+!archive/status-backend/src/**
+**/node_modules/
+**/target/
+**/.env

@@ -1,26 +1,35 @@
-name: Status Backend Docker Build
+name: Spring Backend Docker Build
 
 on:
   push:
     branches:
       - main
     paths:
-      - services/status-backend/**
+      - services/planb_backend/**
+      - services/operator-client/**
+      - contracts/**
+      - .dockerignore
+      - .github/workflows/status-backend-docker.yml
+  pull_request:
+    paths:
+      - services/planb_backend/**
+      - services/operator-client/**
+      - contracts/**
+      - .dockerignore
+      - .github/workflows/status-backend-docker.yml
 
 permissions:
   contents: read
 
 jobs:
   docker-build:
-    name: Build status-backend image
+    name: Build Spring backend image
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
-      - name: Build Docker image
-        run: >-
-          docker build
-          --file services/status-backend/Dockerfile
-          --tag status-backend:ci
-          services/status-backend
+      - name: Build demo and production Docker images
+        run: |
+          docker build --file services/planb_backend/Dockerfile --tag planb-backend:demo .
+          docker build --file services/planb_backend/Dockerfile --build-arg SPRING_BUILD_PROFILE=prod --tag planb-backend:prod .

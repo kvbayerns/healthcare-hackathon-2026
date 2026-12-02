@@ -1,0 +1,1169 @@
+---
+openapi: 3.0.3
+info:
+  title: Plan B Operator API
+  version: 0.1.0
+  description: "Operator dashboard API. Staff APIs require configured Basic authentication or, when enabled, an OIDC bearer token plus X-Operator-Auth: oidc. All writes require X-Requested-With; browser Origin must match. Demo and production use isolated data."
+servers:
+- url: http://localhost:8080
+  description: Local development
+security:
+- staffBasic: []
+- operatorBearer: []
+  operatorMode: []
+tags:
+- name: status
+- name: kvb
+- name: notes
+- name: accounts
+- name: disruptions
+- name: activity
+- name: staffAuth
+- name: dashboard
+paths:
+  "/api/status":
+    get:
+      tags:
+      - status
+      operationId: listStatus
+      summary: All status reports, newest first (KVB dashboard only)
+      parameters:
+      - name: since
+        in: query
+        description: Only reports newer than this instant (for polling).
+        schema:
+          type: string
+          format: date-time
+        example: '2026-11-27T10:15:00Z'
+      responses:
+        '200':
+          description: Status reports
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  "$ref": "#/components/schemas/PracticeStatus"
+        '400':
+          description: "`since` is not an ISO 8601 instant"
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/kvb/messages":
+    get:
+      tags:
+      - kvb
+      operationId: listKvbMessages
+      summary: All sent messages, newest first, with answer counts
+      responses:
+        '200':
+          description: Sent messages
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  "$ref": "#/components/schemas/MessageSummary"
+    post:
+      tags:
+      - kvb
+      operationId: createKvbMessage
+      summary: Send an info message or survey
+      parameters:
+      - "$ref": "#/components/parameters/StaffCsrf"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/CreateMessageRequest"
+            example:
+              type: SURVEY
+              title: Können Sie arbeiten?
+              body: Hochwasser im Raum Regensburg.
+              options:
+              - Geöffnet
+              - Eingeschränkt
+              - Geschlossen
+              recipients:
+              - Praxis Dr. Huber
+              - Praxis Regensburg · 0042
+              target:
+                lat: 49.0134
+                lon: 12.1016
+                radiusKm: 3.5
+                label: Hochwasser – Regensburg
+      responses:
+        '201':
+          description: Message sent
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/MessageSummary"
+        '400':
+          description: Missing or invalid field
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/kvb/messages/{id}/answers":
+    get:
+      tags:
+      - kvb
+      operationId: getKvbMessageAnswers
+      summary: Answers to one message
+      parameters:
+      - "$ref": "#/components/parameters/MessageId"
+      responses:
+        '200':
+          description: Answer report
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/AnswerReport"
+              example:
+                id: '7'
+                recipients: 2
+                answered: 1
+                counts:
+                  Geöffnet: 0
+                  Eingeschränkt: 1
+                  Geschlossen: 0
+                answers:
+                - practiceName: Praxis Dr. Huber
+                  answer: Eingeschränkt
+                  answeredAt: '2026-11-27T12:41:03Z'
+                pending:
+                - Praxis Regensburg · 0042
+        '404':
+          description: Unknown message
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/kvb/notes":
+    get:
+      tags:
+      - notes
+      operationId: listKvbNotes
+      summary: Dashboard notification area, all practice messages newest first
+      parameters:
+      - name: since
+        in: query
+        required: false
+        description: Only messages sent after this instant.
+        schema:
+          type: string
+          format: date-time
+      responses:
+        '200':
+          description: Messages from practices
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  "$ref": "#/components/schemas/PracticeNote"
+        '400':
+          description: "`since` is not an ISO 8601 instant"
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/kvb/notes/{id}/read":
+    post:
+      tags:
+      - notes
+      operationId: markKvbNoteRead
+      summary: Mark a practice message as read by the KVB
+      parameters:
+      - "$ref": "#/components/parameters/MessageId"
+      - "$ref": "#/components/parameters/StaffCsrf"
+      responses:
+        '204':
+          description: Marked as read
+        '404':
+          description: Unknown message
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/kvb/accounts":
+    get:
+      tags:
+      - accounts
+      operationId: listAccounts
+      summary: All practice logins (never passwords)
+      responses:
+        '200':
+          description: Accounts
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  "$ref": "#/components/schemas/Account"
+    post:
+      tags:
+      - accounts
+      operationId: createAccount
+      summary: Create a practice login, or issue a new password for an existing username
+      parameters:
+      - "$ref": "#/components/parameters/StaffCsrf"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/CreateAccountRequest"
+      responses:
+        '201':
+          description: Created; the password is shown only in this response
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/CreatedAccount"
+        '400':
+          description: Invalid username, practice name or password
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/kvb/accounts/{username}/block":
+    post:
+      tags:
+      - accounts
+      operationId: setAccountBlocked
+      summary: Block (all devices get 401 at once) or unblock a practice login
+      parameters:
+      - name: username
+        in: path
+        required: true
+        schema:
+          type: string
+      - "$ref": "#/components/parameters/StaffCsrf"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/BlockRequest"
+      responses:
+        '204':
+          description: Changed
+        '404':
+          description: Unknown username
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/kvb/disruptions":
+    get:
+      tags:
+      - disruptions
+      operationId: listKvbDisruptions
+      summary: All practices' disruptions, newest first (dashboard)
+      parameters:
+      - "$ref": "#/components/parameters/DisruptionState"
+      responses:
+        '200':
+          description: Disruptions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  "$ref": "#/components/schemas/Disruption"
+        '400':
+          description: Invalid state
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/kvb/disruptions/{id}/resolve":
+    post:
+      tags:
+      - disruptions
+      operationId: resolveKvbDisruption
+      summary: KVB closes a disruption (S3)
+      parameters:
+      - "$ref": "#/components/parameters/MessageId"
+      - "$ref": "#/components/parameters/StaffCsrf"
+      responses:
+        '200':
+          description: Resolved (idempotent)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Disruption"
+        '404':
+          description: Unknown disruption
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/kvb/activity":
+    get:
+      tags:
+      - activity
+      operationId: listPracticeActivity
+      summary: 'One row per practice login: online/offline, last seen, open disruptions,
+        unanswered surveys, response times'
+      responses:
+        '200':
+          description: Activity per practice
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  "$ref": "#/components/schemas/PracticeActivity"
+  "/api/kvb/activity/{username}/timeline":
+    get:
+      tags:
+      - activity
+      operationId: getPracticeTimeline
+      summary: Everything that happened with one practice, newest first (logins, offline
+        periods, reports, replies, non-replies)
+      parameters:
+      - name: username
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Timeline
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  "$ref": "#/components/schemas/TimelineEvent"
+        '404':
+          description: Unknown username
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/auth/staff":
+    get:
+      tags:
+      - staffAuth
+      operationId: staffLogin
+      summary: Browser Basic challenge and redirect to dashboard
+      security:
+      - staffBasic: []
+      responses:
+        '303':
+          description: Authenticated; redirects to /
+        '401':
+          description: Staff credentials required or not configured
+  "/auth/oidc/config":
+    get:
+      tags:
+      - staffAuth
+      operationId: getOperatorOidcConfig
+      summary: Public runtime OIDC client settings for the Angular operator dashboard
+      security: []
+      responses:
+        '200':
+          description: OIDC client settings; authority and client ID are empty when disabled
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/OperatorOidcConfig"
+  "/api/dashboard/data":
+    get:
+      summary: Dashboard data (staff)
+      responses:
+        '200':
+          description: Dashboard data
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/DashboardData"
+      operationId: getDashboardData
+      tags:
+      - dashboard
+  "/api/dashboard/state":
+    get:
+      summary: Read dashboard state (staff)
+      responses:
+        '200':
+          description: Dashboard state
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/DashboardState"
+      operationId: getDashboardState
+      tags:
+      - dashboard
+    put:
+      summary: Save dashboard state (staff; requires CSRF header)
+      parameters:
+      - "$ref": "#/components/parameters/StaffCsrf"
+      responses:
+        '204':
+          description: Saved
+        '400':
+          description: Incomplete or invalid dashboard state
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      operationId: saveDashboardState
+      tags:
+      - dashboard
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/DashboardState"
+  "/api/dashboard/offices/{id}/status":
+    put:
+      summary: Update dashboard office status (staff; requires CSRF header)
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - "$ref": "#/components/parameters/StaffCsrf"
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/DashboardOffice"
+        '400':
+          description: Invalid status or age
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: Unknown office
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      operationId: updateDashboardOfficeStatus
+      tags:
+      - dashboard
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/DashboardStatusUpdate"
+  "/api/dashboard/reset":
+    post:
+      summary: Reset dashboard (staff; requires CSRF header)
+      parameters:
+      - "$ref": "#/components/parameters/StaffCsrf"
+      responses:
+        '200':
+          description: Reset
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/DashboardState"
+      operationId: resetDashboard
+      tags:
+      - dashboard
+components:
+  schemas:
+    OperatorOidcConfig:
+      type: object
+      required:
+      - enabled
+      - authority
+      - clientId
+      properties:
+        enabled:
+          type: boolean
+        authority:
+          type: string
+        clientId:
+          type: string
+    ErrorResponse:
+      type: object
+      required:
+      - timestamp
+      - status
+      - error
+      - path
+      properties:
+        timestamp:
+          type: string
+          format: date-time
+        status:
+          type: integer
+        error:
+          type: string
+        path:
+          type: string
+    PracticeStatus:
+      type: object
+      required:
+      - id
+      - practiceName
+      - status
+      - message
+      - updatedAt
+      properties:
+        id:
+          type: integer
+          format: int64
+        practiceName:
+          type: string
+        status:
+          "$ref": "#/components/schemas/Status"
+        message:
+          type: string
+          nullable: true
+        updatedAt:
+          type: string
+          format: date-time
+    Status:
+      type: string
+      enum:
+      - OPERATIONAL
+      - LIMITED
+      - CLOSED
+    MessageSummary:
+      type: object
+      required:
+      - id
+      - type
+      - title
+      - body
+      - sentAt
+      - options
+      - recipients
+      - answered
+      - target
+      properties:
+        id:
+          type: string
+        type:
+          "$ref": "#/components/schemas/MessageType"
+        title:
+          type: string
+        body:
+          type: string
+          nullable: true
+        sentAt:
+          type: string
+          format: date-time
+        options:
+          type: array
+          items:
+            type: string
+        recipients:
+          type: integer
+          nullable: true
+          description: Number of recipients; null = all practices.
+        answered:
+          type: integer
+          format: int64
+        target:
+          "$ref": "#/components/schemas/Target"
+    MessageType:
+      type: string
+      enum:
+      - INFO
+      - SURVEY
+    Target:
+      type: object
+      nullable: true
+      description: How the dashboard chose the recipients. Informational; `recipients`
+        is authoritative.
+      required:
+      - lat
+      - lon
+      - radiusKm
+      properties:
+        lat:
+          type: number
+          format: double
+          minimum: -90
+          maximum: 90
+        lon:
+          type: number
+          format: double
+          minimum: -180
+          maximum: 180
+        radiusKm:
+          type: number
+          format: double
+          minimum: 0
+          exclusiveMinimum: true
+          maximum: 500
+        label:
+          type: string
+          maxLength: 120
+          nullable: true
+    CreateMessageRequest:
+      type: object
+      required:
+      - type
+      - title
+      description: A SURVEY requires `options`; an INFO message must not have any.
+      properties:
+        type:
+          "$ref": "#/components/schemas/MessageType"
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        body:
+          type: string
+          maxLength: 2000
+          nullable: true
+        options:
+          type: array
+          description: SURVEY only, 2 to 6 distinct values.
+          maxItems: 6
+          items:
+            type: string
+            minLength: 1
+            maxLength: 60
+        recipients:
+          type: array
+          nullable: true
+          description: Omit to send to all practices. The list is frozen at send time.
+          minItems: 1
+          maxItems: 20000
+          items:
+            type: string
+            minLength: 1
+            maxLength: 200
+        target:
+          "$ref": "#/components/schemas/Target"
+    AnswerReport:
+      type: object
+      required:
+      - id
+      - recipients
+      - answered
+      - counts
+      - answers
+      - pending
+      properties:
+        id:
+          type: string
+        recipients:
+          type: integer
+          nullable: true
+          description: Number of recipients; null = all practices.
+        answered:
+          type: integer
+          format: int64
+        counts:
+          type: object
+          description: Answer count per option.
+          additionalProperties:
+            type: integer
+            format: int64
+        answers:
+          type: array
+          description: Newest first.
+          items:
+            "$ref": "#/components/schemas/AnswerRow"
+        pending:
+          type: array
+          nullable: true
+          description: Recipients that have not answered; null for messages sent to
+            all. No answer never means closed.
+          items:
+            type: string
+    AnswerRow:
+      type: object
+      required:
+      - practiceName
+      - answer
+      - answeredAt
+      properties:
+        practiceName:
+          type: string
+        answer:
+          type: string
+        answeredAt:
+          type: string
+          format: date-time
+    PracticeNote:
+      type: object
+      required:
+      - id
+      - practiceName
+      - text
+      - sentAt
+      - read
+      properties:
+        id:
+          type: string
+        practiceName:
+          type: string
+        text:
+          type: string
+        sentAt:
+          type: string
+          format: date-time
+        read:
+          type: boolean
+          description: Whether the KVB has read it.
+    Account:
+      type: object
+      required:
+      - username
+      - practiceName
+      - blocked
+      - devices
+      - createdAt
+      properties:
+        username:
+          type: string
+        practiceName:
+          type: string
+        blocked:
+          type: boolean
+        devices:
+          type: integer
+          description: Signed-in devices (active tokens)
+        createdAt:
+          type: string
+          format: date-time
+    CreateAccountRequest:
+      type: object
+      required:
+      - username
+      - practiceName
+      properties:
+        username:
+          type: string
+          pattern: "^[a-z0-9._-]{3,40}$"
+        practiceName:
+          type: string
+          maxLength: 200
+        password:
+          type: string
+          minLength: 4
+          maxLength: 200
+          description: Optional; a random one is generated if omitted. Minimum 10
+            characters by default, or 4 when the local-only short-password demo is
+            enabled.
+    CreatedAccount:
+      type: object
+      required:
+      - username
+      - practiceName
+      - password
+      properties:
+        username:
+          type: string
+        practiceName:
+          type: string
+        password:
+          type: string
+    BlockRequest:
+      type: object
+      required:
+      - blocked
+      properties:
+        blocked:
+          type: boolean
+    Disruption:
+      type: object
+      required:
+      - id
+      - practiceName
+      - kind
+      - reportedAt
+      properties:
+        id:
+          type: string
+        practiceName:
+          type: string
+        kind:
+          "$ref": "#/components/schemas/DisruptionKind"
+        note:
+          type: string
+          nullable: true
+        reportedAt:
+          type: string
+          format: date-time
+        resolvedAt:
+          type: string
+          format: date-time
+          nullable: true
+        resolvedBy:
+          type: string
+          nullable: true
+          description: "`practice` or `kvb`"
+    DisruptionKind:
+      type: string
+      description: Same keys as the dashboard incident types and the app
+      enum:
+      - flood
+      - power
+      - storm
+      - fire
+      - epidemic
+      - comms
+      - chemical
+      - defence
+      - other
+    PracticeActivity:
+      type: object
+      required:
+      - username
+      - practiceName
+      - online
+      - blocked
+      - devices
+      - openDisruptions
+      - surveys
+      - answered
+      - unanswered
+      - offlineSeconds24h
+      properties:
+        username:
+          type: string
+        practiceName:
+          type: string
+        online:
+          type: boolean
+          description: An app of this practice checked in within the last 3 minutes
+        lastSeenAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Null = never signed in
+        offlineSinceSeconds:
+          type: integer
+          format: int64
+          nullable: true
+        blocked:
+          type: boolean
+        devices:
+          type: integer
+        openDisruptions:
+          type: integer
+        surveys:
+          type: integer
+          description: Surveys addressed to this practice
+        answered:
+          type: integer
+        unanswered:
+          type: integer
+        oldestUnansweredSeconds:
+          type: integer
+          format: int64
+          nullable: true
+          description: Longest a survey has been waiting for this practice's reply
+        avgResponseSeconds:
+          type: integer
+          format: int64
+          nullable: true
+        offlineSeconds24h:
+          type: integer
+          format: int64
+          description: Time offline during the last 24 hours (only after the first
+            sign-in)
+        lastStatus:
+          type: string
+          nullable: true
+        lastStatusAt:
+          type: string
+          format: date-time
+          nullable: true
+    TimelineEvent:
+      type: object
+      required:
+      - at
+      - type
+      - text
+      properties:
+        at:
+          type: string
+          format: date-time
+        type:
+          type: string
+          description: login, logout, offline, status, disruption, disruption_resolved,
+            message, answer, no_answer, note
+        text:
+          type: string
+        detail:
+          type: string
+          nullable: true
+        durationSeconds:
+          type: integer
+          format: int64
+          nullable: true
+          description: Offline period length, disruption duration, response time or
+            how long a reply has been missing
+        ongoing:
+          type: boolean
+    DashboardData:
+      type: object
+      description: Operator map metadata and database-backed register. The coordinates
+        and geographic metadata are reference data; mode identifies synthetic demo
+        data.
+      required:
+      - mode
+      - practiceRecords
+      - doctors
+      - offices
+      additionalProperties: true
+      properties:
+        mode:
+          type: object
+          required:
+          - demo
+          - switchUrl
+          properties:
+            demo:
+              type: boolean
+            switchUrl:
+              type: string
+              nullable: true
+              format: uri
+        practiceRecords:
+          type: array
+          items:
+            "$ref": "#/components/schemas/DashboardOffice"
+        doctors:
+          type: array
+          items:
+            "$ref": "#/components/schemas/DashboardDoctor"
+        offices:
+          type: array
+          items:
+            type: array
+            items:
+              type: number
+        cells:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        anchors:
+          type: array
+          items:
+            type: array
+            items: {}
+        regions:
+          type: array
+          items:
+            type: array
+            items:
+              type: string
+        specialties:
+          type: array
+          items:
+            type: array
+            items:
+              type: string
+        cities:
+          type: array
+          items:
+            type: array
+            items: {}
+        proj:
+          type: object
+          additionalProperties: true
+    DashboardOffice:
+      type: object
+      required:
+      - id
+      - cell
+      - age
+      - longitude
+      - latitude
+      - specialty
+      - cityIndex
+      properties:
+        id:
+          type: integer
+          format: int64
+        cell:
+          type: integer
+        name:
+          type: string
+          nullable: true
+        last:
+          type: string
+          nullable: true
+          enum:
+          - available
+          - unavailable
+        age:
+          type: integer
+        longitude:
+          type: number
+          format: double
+        latitude:
+          type: number
+          format: double
+        specialty:
+          type: integer
+        cityIndex:
+          type: integer
+    DashboardDoctor:
+      type: object
+      required:
+      - id
+      - specialty
+      - office
+      properties:
+        id:
+          type: integer
+          format: int64
+        first:
+          type: string
+          nullable: true
+        last:
+          type: string
+          nullable: true
+        email:
+          type: string
+          nullable: true
+        specialty:
+          type: integer
+        office:
+          type: integer
+          format: int64
+        register:
+          type: string
+          nullable: true
+    DashboardState:
+      type: object
+      description: Shared operator dashboard snapshot. Unknown fields are retained
+        for forward compatibility.
+      required:
+      - lang
+      - requests
+      - surveys
+      - reports
+      - messages
+      - history
+      - addedOffices
+      - addedDoctors
+      - linkedDoctors
+      - overrides
+      - hours
+      - threshold
+      additionalProperties: true
+      properties:
+        lang:
+          type: string
+        page:
+          type: string
+        scope: {}
+        threshold:
+          type: number
+        hours:
+          type: number
+        requests:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        surveys:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        reports:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        messages:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        history:
+          type: array
+          items: {}
+        addedOffices:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        addedDoctors:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        linkedDoctors:
+          type: array
+          items: {}
+        overrides:
+          type: object
+          additionalProperties:
+            type: object
+            additionalProperties: true
+    DashboardStatusUpdate:
+      type: object
+      required:
+      - age
+      properties:
+        last:
+          type: string
+          nullable: true
+          enum:
+          - available
+          - unavailable
+        age:
+          type: integer
+          minimum: 0
+  parameters:
+    StaffCsrf:
+      name: X-Requested-With
+      in: header
+      required: true
+      description: Required on staff mutations; browser requests must also be same-origin.
+      schema:
+        type: string
+        enum:
+        - XMLHttpRequest
+    MessageId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+      example: '7'
+    DisruptionState:
+      name: state
+      in: query
+      required: false
+      description: "`open` (default), `resolved` or `all`"
+      schema:
+        type: string
+        enum:
+        - open
+        - resolved
+        - all
+  securitySchemes:
+    staffBasic:
+      type: http
+      scheme: basic
+    operatorBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Requires the operator role in the operator-api client.
+    operatorMode:
+      type: apiKey
+      in: header
+      name: X-Operator-Auth
+      description: Set to oidc on every operator API request to select JWT-only authentication.

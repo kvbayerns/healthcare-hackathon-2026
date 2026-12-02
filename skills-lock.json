@@ -1,6 +1,13 @@
 {
   "version": 2,
   "skills": {
+    "angular-developer": {
+      "source": "angular/angular",
+      "commit": "63fa515ec74cb3690c2c48587d627c0c3120d0f0",
+      "sourceType": "github",
+      "skillPath": "skills/dev-skills/angular-developer/SKILL.md",
+      "computedHash": "05d5488f770874f6f12e6d365611a6eae449f29481a52cd8a89929e448426c54"
+    },
     "archify": {
       "source": "tt-a1i/archify",
       "commit": "d6b0f71f25a3337ed2fcd09c973cacf67be7baba",
@@ -14,6 +21,34 @@
       "sourceType": "github",
       "skillPath": "skills/azure-container-apps/SKILL.md",
       "computedHash": "49679c332f55f69aa3d982594393a72f8266ae3677e9239c667eaf1d96317a12"
+    },
+    "java-springboot": {
+      "source": "github/awesome-copilot",
+      "commit": "93fc8b9ee3ef56b9b5e7261e6ce92d314cb2c1cf",
+      "sourceType": "github",
+      "skillPath": "skills/java-springboot/SKILL.md",
+      "computedHash": "7a3a5343773c126e788966041eca919180e3347f01b66d5dea8dd9923cafd897"
+    },
+    "owasp-top-10": {
+      "source": "microsoft/hve-core",
+      "commit": "b4c08a58c480417709d73c47fcbb16a03a6d5e76",
+      "sourceType": "github",
+      "skillPath": ".github/skills/security/owasp-top-10/SKILL.md",
+      "computedHash": "5d92775c15ab4d992358eb42da2c21a2108a081d4884aec37b63944ad3165c07"
+    },
+    "playwright-cli": {
+      "source": "microsoft/playwright-cli",
+      "commit": "dc5f4d5616ab5a28ded12fd7101a4d49bd59a820",
+      "sourceType": "github",
+      "skillPath": "skills/playwright-cli/SKILL.md",
+      "computedHash": "54c3f1e47b2566ecc3a2c1515823f77f4609edfe8029351924311dafc0d2ba66"
+    },
+    "ponytail": {
+      "source": "DietrichGebert/ponytail",
+      "commit": "ebd8654c2c627f721eb8f9c0d1bd4090a29f9e10",
+      "sourceType": "github",
+      "skillPath": "skills/ponytail/SKILL.md",
+      "computedHash": "56d72677aca02689ac89bd48734e8c19b40ab86716d1257eaf5f1238b43cda6b"
     }
   }
 }

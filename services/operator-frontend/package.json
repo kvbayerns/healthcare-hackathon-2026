@@ -1,0 +1,55 @@
+{
+  "name": "operator-frontend",
+  "version": "0.0.0",
+  "scripts": {
+    "ng": "ng",
+    "generate:api": "node -e \"require('node:fs').rmSync('src/app/core/api/generated',{recursive:true,force:true})\" && openapi-generator-cli generate -i ../../contracts/operator-openapi.yaml -g typescript-angular -o src/app/core/api/generated --additional-properties=ngVersion=22.3.0,providedIn=root,disallowAdditionalPropertiesIfNotPresent=false --type-mappings=DateTime=string,Date=string",
+    "prestart": "npm run generate:api",
+    "start": "ng serve",
+    "prebuild": "npm run generate:api",
+    "build": "ng build",
+    "prewatch": "npm run generate:api",
+    "watch": "ng build --watch --configuration development",
+    "pretest": "npm run generate:api",
+    "test": "ng test --watch=false",
+    "test:oidc": "playwright test --config playwright.oidc.config.ts",
+    "lint": "ng lint"
+  },
+  "private": true,
+  "packageManager": "npm@11.20.0",
+  "allowScripts": {
+    "@openapitools/openapi-generator-cli": false,
+    "@parcel/watcher@2.6.0": true,
+    "esbuild@0.28.2": true,
+    "fsevents@2.3.3": true,
+    "lmdb@3.5.9": true,
+    "msgpackr-extract@3.0.7": true
+  },
+  "dependencies": {
+    "@angular/common": "^22.3.0",
+    "@angular/compiler": "^22.3.0",
+    "@angular/core": "^22.3.0",
+    "@angular/forms": "^22.3.0",
+    "@angular/platform-browser": "^22.3.0",
+    "@angular/router": "^22.3.0",
+    "maplibre-gl": "^6.20.0",
+    "oidc-client-ts": "^3.5.0",
+    "rxjs": "~7.8.0",
+    "tslib": "^2.3.0"
+  },
+  "devDependencies": {
+    "@angular/build": "^22.3.0",
+    "@angular/cli": "^22.3.0",
+    "@angular/compiler-cli": "^22.3.0",
+    "@eslint/js": "^10.0.1",
+    "@openapitools/openapi-generator-cli": "2.44.0",
+    "@playwright/test": "^1.65.1",
+    "angular-eslint": "22.8.0",
+    "eslint": "^10.14.0",
+    "jsdom": "^31.0.0",
+    "prettier": "^3.8.1",
+    "typescript": "~6.0.2",
+    "typescript-eslint": "8.72.2",
+    "vitest": "^5.0.0"
+  }
+}

@@ -1,0 +1,566 @@
+---
+openapi: 3.0.3
+info:
+  title: Plan B Practice API
+  version: 0.1.0
+  description: Practice app API. A device bearer token identifies the practice; /auth/login
+    is public. Practice calls cannot access staff data.
+servers:
+- url: http://localhost:8080
+  description: Local development
+security:
+- practiceBearer: []
+tags:
+- name: practiceStatus
+- name: practice
+- name: practiceNotes
+- name: auth
+- name: practiceDisruptions
+paths:
+  "/api/status":
+    post:
+      tags:
+      - practiceStatus
+      operationId: createStatus
+      security:
+      - practiceBearer: []
+      summary: Report a practice status (practice app)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/CreateStatusRequest"
+            example:
+              practiceName: Praxis Dr. Huber
+              status: LIMITED
+              message: optional
+      responses:
+        '201':
+          description: Report stored
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/PracticeStatus"
+        '400':
+          description: Missing or invalid field
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/practice/messages":
+    get:
+      tags:
+      - practice
+      operationId: listPracticeMessages
+      security:
+      - practiceBearer: []
+      summary: Messages addressed to this practice or to all, newest first
+      parameters:
+      - "$ref": "#/components/parameters/PracticeName"
+      responses:
+        '200':
+          description: Inbox
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  "$ref": "#/components/schemas/PracticeMessage"
+        '401':
+          description: Missing, invalid, revoked or blocked practice token
+  "/api/practice/messages/{id}/answers":
+    post:
+      tags:
+      - practice
+      operationId: answerPracticeMessage
+      security:
+      - practiceBearer: []
+      summary: Answer a survey (one answer per practice, shared by all its devices)
+      parameters:
+      - "$ref": "#/components/parameters/MessageId"
+      - "$ref": "#/components/parameters/PracticeName"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/AnswerRequest"
+            example:
+              answer: Geöffnet
+      responses:
+        '200':
+          description: Existing answer changed
+        '201':
+          description: First answer stored
+        '400':
+          description: Message is not a SURVEY, or answer is not one of its options
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: Unknown message, or not addressed to this practice
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/practice/notes":
+    post:
+      tags:
+      - practiceNotes
+      operationId: sendPracticeNote
+      security:
+      - practiceBearer: []
+      summary: Practice app sends a free-text message to the KVB
+      parameters:
+      - "$ref": "#/components/parameters/PracticeName"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/PracticeNoteRequest"
+            example:
+              text: Wir brauchen Verbandsmaterial und einen Notstromgenerator.
+      responses:
+        '201':
+          description: Stored
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/PracticeNote"
+        '400':
+          description: Invalid text
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+    get:
+      tags:
+      - practiceNotes
+      operationId: listOwnPracticeNotes
+      security:
+      - practiceBearer: []
+      summary: Messages this practice sent to the KVB, newest first
+      parameters:
+      - "$ref": "#/components/parameters/PracticeName"
+      responses:
+        '200':
+          description: Sent messages
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  "$ref": "#/components/schemas/PracticeNote"
+        '401':
+          description: Missing, invalid, revoked or blocked practice token
+  "/auth/login":
+    post:
+      tags:
+      - auth
+      operationId: login
+      security: []
+      summary: Practice login; returns a device token (no automatic expiry, revoked
+        by logout or KVB block)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/LoginRequest"
+      responses:
+        '200':
+          description: Signed in
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/LoginResponse"
+        '401':
+          description: Wrong username or password, or account blocked
+        '429':
+          description: Too many failed attempts, try again later
+  "/auth/me":
+    get:
+      tags:
+      - auth
+      operationId: me
+      security:
+      - practiceBearer: []
+      summary: Who am I (token check on app start)
+      responses:
+        '200':
+          description: Current user
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/AuthUser"
+        '401':
+          description: Token missing, unknown or revoked
+  "/auth/logout":
+    post:
+      tags:
+      - auth
+      operationId: logout
+      security:
+      - practiceBearer: []
+      summary: Sign out this device (revokes its token)
+      responses:
+        '204':
+          description: Signed out
+        '401':
+          description: Token missing, unknown, revoked or blocked
+  "/api/practice/disruptions":
+    get:
+      tags:
+      - practiceDisruptions
+      operationId: listOwnDisruptions
+      security:
+      - practiceBearer: []
+      summary: This practice's disruptions, newest first
+      parameters:
+      - "$ref": "#/components/parameters/PracticeName"
+      - "$ref": "#/components/parameters/DisruptionState"
+      responses:
+        '200':
+          description: Disruptions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  "$ref": "#/components/schemas/Disruption"
+        '400':
+          description: Invalid state
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+    post:
+      tags:
+      - practiceDisruptions
+      operationId: reportDisruption
+      security:
+      - practiceBearer: []
+      summary: 'Report a disruption. Also posts a LIMITED status ("Störung: <Art>
+        – <Notiz>") so status views stay in sync.'
+      parameters:
+      - "$ref": "#/components/parameters/PracticeName"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/ReportDisruptionRequest"
+      responses:
+        '201':
+          description: Stored (or the existing one, if clientId was already used by
+            this practice)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Disruption"
+        '400':
+          description: Invalid kind or note
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/practice/disruptions/{id}/resolve":
+    post:
+      tags:
+      - practiceDisruptions
+      operationId: resolveOwnDisruption
+      security:
+      - practiceBearer: []
+      summary: 'Mark own disruption resolved. Posts "Störung behoben: …" (OPERATIONAL
+        if none open, else LIMITED).'
+      parameters:
+      - "$ref": "#/components/parameters/MessageId"
+      - "$ref": "#/components/parameters/PracticeName"
+      responses:
+        '200':
+          description: Resolved (idempotent)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Disruption"
+        '404':
+          description: Unknown, or not this practice's disruption
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+components:
+  schemas:
+    ErrorResponse:
+      type: object
+      required:
+      - timestamp
+      - status
+      - error
+      - path
+      properties:
+        timestamp:
+          type: string
+          format: date-time
+        status:
+          type: integer
+        error:
+          type: string
+        path:
+          type: string
+    CreateStatusRequest:
+      type: object
+      required:
+      - practiceName
+      - status
+      properties:
+        practiceName:
+          description: Legacy required field; ignored for identity in favor of the
+            Bearer token.
+          type: string
+          minLength: 1
+          maxLength: 200
+        status:
+          "$ref": "#/components/schemas/Status"
+        message:
+          type: string
+          maxLength: 255
+          nullable: true
+    Status:
+      type: string
+      enum:
+      - OPERATIONAL
+      - LIMITED
+      - CLOSED
+    PracticeStatus:
+      type: object
+      required:
+      - id
+      - practiceName
+      - status
+      - message
+      - updatedAt
+      properties:
+        id:
+          type: integer
+          format: int64
+        practiceName:
+          type: string
+        status:
+          "$ref": "#/components/schemas/Status"
+        message:
+          type: string
+          nullable: true
+        updatedAt:
+          type: string
+          format: date-time
+    PracticeMessage:
+      type: object
+      required:
+      - id
+      - type
+      - title
+      - body
+      - sentAt
+      - options
+      - answer
+      properties:
+        id:
+          type: string
+        type:
+          "$ref": "#/components/schemas/MessageType"
+        title:
+          type: string
+        body:
+          type: string
+          nullable: true
+        sentAt:
+          type: string
+          format: date-time
+        options:
+          type: array
+          description: Empty for INFO.
+          items:
+            type: string
+        answer:
+          type: string
+          nullable: true
+          description: This practice's answer; null while open.
+    MessageType:
+      type: string
+      enum:
+      - INFO
+      - SURVEY
+    AnswerRequest:
+      type: object
+      required:
+      - answer
+      properties:
+        answer:
+          type: string
+          minLength: 1
+          maxLength: 60
+    PracticeNoteRequest:
+      type: object
+      required:
+      - text
+      properties:
+        text:
+          type: string
+          minLength: 1
+          maxLength: 1000
+    PracticeNote:
+      type: object
+      required:
+      - id
+      - practiceName
+      - text
+      - sentAt
+      - read
+      properties:
+        id:
+          type: string
+        practiceName:
+          type: string
+        text:
+          type: string
+        sentAt:
+          type: string
+          format: date-time
+        read:
+          type: boolean
+          description: Whether the KVB has read it.
+    LoginRequest:
+      type: object
+      required:
+      - username
+      - password
+      properties:
+        username:
+          type: string
+          maxLength: 40
+        password:
+          type: string
+          maxLength: 200
+        deviceName:
+          type: string
+          maxLength: 80
+          description: Optional, shown to the KVB per token (A4)
+    LoginResponse:
+      type: object
+      required:
+      - accessToken
+      - user
+      properties:
+        accessToken:
+          type: string
+        user:
+          "$ref": "#/components/schemas/AuthUser"
+    AuthUser:
+      type: object
+      required:
+      - id
+      - displayName
+      - roles
+      properties:
+        id:
+          type: string
+          description: Username
+        displayName:
+          type: string
+          description: Practice name, used for X-Practice-Name and as message recipient
+        roles:
+          type: array
+          items:
+            type: string
+    Disruption:
+      type: object
+      required:
+      - id
+      - practiceName
+      - kind
+      - reportedAt
+      properties:
+        id:
+          type: string
+        practiceName:
+          type: string
+        kind:
+          "$ref": "#/components/schemas/DisruptionKind"
+        note:
+          type: string
+          nullable: true
+        reportedAt:
+          type: string
+          format: date-time
+        resolvedAt:
+          type: string
+          format: date-time
+          nullable: true
+        resolvedBy:
+          type: string
+          nullable: true
+          description: "`practice` or `kvb`"
+    DisruptionKind:
+      type: string
+      description: Same keys as the dashboard incident types and the app
+      enum:
+      - flood
+      - power
+      - storm
+      - fire
+      - epidemic
+      - comms
+      - chemical
+      - defence
+      - other
+    ReportDisruptionRequest:
+      type: object
+      required:
+      - kind
+      properties:
+        kind:
+          "$ref": "#/components/schemas/DisruptionKind"
+        note:
+          type: string
+          maxLength: 200
+        clientId:
+          type: string
+          maxLength: 80
+          description: Device-generated id; reporting the same clientId again returns
+            the stored disruption (offline retry, S5)
+  parameters:
+    PracticeName:
+      name: X-Practice-Name
+      in: header
+      required: false
+      deprecated: true
+      description: Ignored; the authenticated Bearer token supplies the practice identity.
+      schema:
+        type: string
+      example: Praxis%20Dr.%20Huber
+    MessageId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+      example: '7'
+    DisruptionState:
+      name: state
+      in: query
+      required: false
+      description: "`open` (default), `resolved` or `all`"
+      schema:
+        type: string
+        enum:
+        - open
+        - resolved
+        - all
+  securitySchemes:
+    practiceBearer:
+      type: http
+      scheme: bearer

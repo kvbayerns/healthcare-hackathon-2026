@@ -1,32 +1,69 @@
-name: Status Backend Tests
+name: Spring Backend Tests
 
 on:
   push:
     branches:
       - main
     paths:
-      - services/status-backend/**
+      - services/planb_backend/**
+      - services/operator-client/**
+      - services/operator-frontend/**
+      - contracts/**
+      - .github/workflows/status-backend-tests.yml
+  pull_request:
+    paths:
+      - services/planb_backend/**
+      - services/operator-client/**
+      - services/operator-frontend/**
+      - contracts/**
+      - .github/workflows/status-backend-tests.yml
 
 permissions:
   contents: read
 
 jobs:
   test:
-    name: Run Quarkus tests
+    name: Run Spring backend and dashboard tests
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: services/status-backend
+        working-directory: services/planb_backend
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Set up Java 25
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '25'
           cache: maven
 
-      - name: Run tests
-        run: ./mvnw -B test
+      - name: Set up Node.js 26
+        uses: actions/setup-node@v6
+        with:
+          node-version: '26'
+
+      - name: Run Java and Flyway tests and package backend
+        run: ./mvnw -B verify
+
+      - name: Install operator contract test dependencies
+        working-directory: services/operator-client
+        run: npm ci --no-audit --no-fund
+
+      - name: Validate running APIs against both contracts
+        working-directory: services/operator-client
+        run: npm run test:contracts
+
+
+      - name: Run Angular unit tests
+        working-directory: services/operator-frontend
+        run: npm test
+
+      - name: Install Chromium for integration tests
+        working-directory: services/operator-frontend
+        run: npx playwright install --with-deps chromium
+
+      - name: Run Angular integration tests
+        working-directory: services/operator-frontend
+        run: npx playwright test

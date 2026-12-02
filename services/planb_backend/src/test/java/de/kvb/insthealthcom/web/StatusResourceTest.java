@@ -1,0 +1,55 @@
+package de.kvb.insthealthcom.web;
+
+import io.restassured.http.ContentType;
+import org.junit.jupiter.api.Test;
+
+import static io.restassured.RestAssured.given;
+import static de.kvb.insthealthcom.web.TestRequests.staff;
+import static de.kvb.insthealthcom.web.TestRequests.practice;
+import static org.hamcrest.Matchers.greaterThanOrEqualTo;
+import static org.hamcrest.Matchers.is;
+
+class StatusResourceTest extends SpringApiTest {
+
+
+    @Test
+    void listsAndCreatesStatus() {
+        staff()
+                .when().get("/api/status")
+                .then()
+                .statusCode(200)
+                .body("size()", greaterThanOrEqualTo(2));
+
+        practice("Praxis Test (synthetic)")
+                .contentType(ContentType.JSON)
+                .body("""
+                        {"practiceName":"Praxis Test (synthetic)","status":"CLOSED","message":"Flooded basement"}
+                        """)
+                .when().post("/api/status")
+                .then()
+                .statusCode(201)
+                .body("practiceName", is("Praxis Test (synthetic)"))
+                .body("status", is("CLOSED"));
+    }
+
+    @Test
+    void rejectsMissingRequiredFields() {
+        practice("Praxis Test (synthetic)")
+                .contentType(ContentType.JSON)
+                .body("""
+                        {"practiceName":"","status":"OPERATIONAL"}
+                        """)
+                .when().post("/api/status")
+                .then()
+                .statusCode(400);
+    }
+
+    @Test
+    void exposesHealthEndpoint() {
+        given()
+                .when().get("/q/health/live")
+                .then()
+                .statusCode(200)
+                .body("status", is("UP"));
+    }
+}
