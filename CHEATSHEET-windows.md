@@ -98,7 +98,7 @@ The phone needs a USB cable once to install the app in both cases.
       connection from **WLAN** and turn the hotspot on. The computer stays connected to its
       WLAN for internet access.
    2. Connect the phone to the hotspot network shown there (network name and password are on
-      that page).
+      that page or just scan OCR-code shown).
    3. Find the computer's hotspot address:
 
       ```powershell
