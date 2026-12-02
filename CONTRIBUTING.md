@@ -16,7 +16,7 @@ Local demo mode uses an in-memory H2 database with synthetic data. **All demo da
 and accounts are lost when the backend stops.** Never use real patient data or
 production credentials.
 
-For a quick Windows USB demo, see the [Windows cheatsheet](CHEATSHEET-windows.md).
+For a quick Windows demo over USB-C or WLAN, see the [Windows cheatsheet](CHEATSHEET-windows.md).
 
 ## 1. Install the prerequisites
 
@@ -24,7 +24,7 @@ For a quick Windows USB demo, see the [Windows cheatsheet](CHEATSHEET-windows.md
 |---|---|---|
 | Git | any recent | everything |
 | Java JDK (e.g. Eclipse Temurin) | **25 or 26** for both builds | backend requires 25+; Android's Gradle wrapper supports up to 26 |
-| Node.js + npm | 22.22.3–22.x, 24.15.0–24.x or 26+ | operator dashboard (built by Maven) |
+| Node.js + npm | **26.13.1 recommended** (includes npm 11.20.0, as in CI); also 22.22.3–22.x or 24.15.0–24.x with **npm 11.20.0 or newer** | operator dashboard (built by Maven) |
 | Flutter SDK | 3.47.9 (as in CI); Android build also verified with 3.50.1 | practice app |
 | Android SDK incl. command-line tools and platform-tools (`adb`); Android Studio optional | current | Android app on emulator or phone |
 | Docker (Desktop) | current | optional: backend in Docker, local Keycloak (OIDC), backend tests |
@@ -42,8 +42,32 @@ Run the verification commands below in a **new** terminal after installation so 
 2. **Java 25:** <https://adoptium.net> (Temurin 25, select "Set JAVA_HOME" in the installer) or
    `winget install EclipseAdoptium.Temurin.25.JDK`.
    Verify with `java -version` and `javac -version`; use JDK 25 or 26 for both builds.
-3. **Node.js:** <https://nodejs.org> (LTS 24.x) or `winget install OpenJS.NodeJS.LTS`.
-   Verify with `node --version` (see the supported versions above) and `npm --version`.
+3. **Node.js 26.13.1** (includes npm 11.20.0). Choose one option:
+   - **Without nvm:** download and run the Windows installer (`.msi`) for v26.13.1 from
+     <https://nodejs.org/en/download> (or <https://nodejs.org/dist/v26.13.1/>).
+   - **With [nvm-windows](https://github.com/coreybutler/nvm-windows)** (useful if you need
+     several Node versions): uninstall any Node.js installed with the installer first, then
+     install nvm-windows from its releases page (or `winget install CoreyButler.NVMforWindows`).
+     In a new terminal, from the repository root:
+
+     ```bat
+     nvm install 26.13.1
+     nvm use 26.13.1
+     node --version
+     npm --version
+     scripts\building-all.bat
+     ```
+
+     `nvm use` creates a symbolic link; if it fails with a permission error, run it in a terminal
+     **run as administrator** or enable Windows *Developer Mode*. Switch back to another installed
+     version at any time with `nvm use <version>`; global npm packages are per Node version.
+
+   Verify in a new terminal: `node --version` shows `v26.13.1` and `npm --version` shows `11.20.0`.
+   If you use another supported Node version whose npm is older than 11.20.0, update npm with
+   `npm install -g npm@11.20.0` (in a terminal **run as administrator** if Node.js is installed
+   under `C:\Program Files`; not needed with nvm). If npm cannot replace itself (`EPERM`), run
+   `npx -y npm@11.20.0 install -g npm@11.20.0` instead. See
+   [why npm 11.20.0 is required](#why-npm-11200-is-required).
 4. **Flutter:** download the Windows zip from <https://docs.flutter.dev/get-started/install/windows>,
    extract it to a path without spaces (e.g. `C:\dev\flutter`) and add `C:\dev\flutter\bin` to the
    user `PATH` (*Settings → System → About → Advanced system settings → Environment Variables*).
@@ -92,10 +116,12 @@ Open a **new** terminal afterwards so the `PATH` changes take effect.
 With [Homebrew](https://brew.sh):
 
 ```bash
-brew install git node
+brew install git
 brew install --cask temurin@25 flutter android-studio
 brew install --cask docker          # optional
 ```
+
+For Node.js see [Node.js on macOS and Linux](#nodejs-on-macos-and-linux).
 
 For iOS also install Xcode from the App Store, then run
 `sudo xcodebuild -runFirstLaunch` and `sudo gem install cocoapods` (or `brew install cocoapods`).
@@ -116,8 +142,8 @@ sudo apt install -y git curl unzip xz-utils zip libglu1-mesa
 
 - **Java 25:** install Temurin 25 from the [Adoptium apt repository](https://adoptium.net/installation/linux/)
   (`sudo apt install temurin-25-jdk`) or with [SDKMAN!](https://sdkman.io) (`sdk install java 25-tem`).
-- **Node.js:** use [nvm](https://github.com/nvm-sh/nvm) (`nvm install 24`) or the
-  [NodeSource packages](https://github.com/nodesource/distributions); distribution packages are often too old.
+- **Node.js 26.13.1:** see [Node.js on macOS and Linux](#nodejs-on-macos-and-linux) below;
+  distribution packages are often too old.
 - **Flutter:** follow <https://docs.flutter.dev/get-started/install/linux> (tar archive or `sudo snap install flutter --classic`).
 - **Android Studio:** <https://developer.android.com/studio> (or `sudo snap install android-studio --classic`);
   install the SDK, Platform-Tools and Command-line Tools via *SDK Manager*. Add to `~/.bashrc`:
@@ -128,6 +154,29 @@ sudo apt install -y git curl unzip xz-utils zip libglu1-mesa
   ```
 - **Docker (optional):** <https://docs.docker.com/engine/install/>; add yourself to the `docker` group.
 - For a USB-connected Android phone, your user may need to be in the `plugdev` group.
+
+### Node.js on macOS and Linux
+
+Install Node.js 26.13.1 (includes npm 11.20.0). Choose one option:
+
+- **With [nvm](https://github.com/nvm-sh/nvm)** (recommended; install nvm with the script from its
+  README, then open a new terminal). From the repository root:
+
+  ```bash
+  nvm install 26.13.1
+  nvm use 26.13.1
+  node --version
+  npm --version
+  ```
+
+- **Without nvm:** the installer or binary archive for v26.13.1 from
+  <https://nodejs.org/en/download>, `brew install node@26` on macOS (if the formula is not
+  linked, follow `brew info node@26`), or the
+  [NodeSource packages](https://github.com/nodesource/distributions) for Node 26 on Linux.
+
+Verify: `node --version` shows `v26.13.1` (with Homebrew/NodeSource another 26.x) and
+`npm --version` shows `11.20.0` or newer. If npm is older, run `npm install -g npm@11.20.0`
+(no `sudo` with nvm or Homebrew). See [why npm 11.20.0 is required](#why-npm-11200-is-required).
 
 ### All systems: finish the setup
 
@@ -147,7 +196,7 @@ Check the versions:
 git --version
 java -version        # 25 or newer
 node --version
-npm --version
+npm --version        # 11.20.0 or newer
 flutter --version
 adb version
 docker --version     # optional
@@ -291,6 +340,13 @@ in PowerShell, `unset STAFF_AUTH_PASSWORD` in bash).
 
 **Security:** This exposes unencrypted HTTP and credentials on the network. Use only a
 trusted network and synthetic data.
+
+Venue, event, guest and public Wi-Fi networks often isolate devices from each other (client
+isolation): the dashboard opens on the backend computer under its Wi-Fi address, but not on the
+phone. In that case, turn on the backend computer's own hotspot (Windows: *Settings → Network &
+Internet → Mobile hotspot*) and connect the phone to it; the computer is then usually reachable
+at `192.168.137.1` (check with `ipconfig`), so the app's server address is
+`http://192.168.137.1:8080/`. See the [Windows cheatsheet](CHEATSHEET-windows.md) for the steps.
 
 For access only from the backend computer (including a phone using `adb reverse`), replace
 `--server.address=0.0.0.0` with `--server.address=127.0.0.1`.
@@ -539,14 +595,25 @@ flutter test
 | Wrong Java version is used | point `JAVA_HOME` to the JDK 25+ installation |
 | Android build uses the wrong JDK | run `flutter doctor -v` to see which Java Flutter uses; select JDK 25 or 26 with `flutter config --jdk-dir=<path-to-jdk>` |
 | `npm ci` fails with `UNABLE_TO_GET_ISSUER_CERT_LOCALLY` | replace `cafile` in your user `.npmrc` with `NODE_EXTRA_CA_CERTS`, see [Behind a company proxy](#behind-a-company-proxy) |
+| `generate:api` fails with `openapi-generator-cli` not found (Windows: `Der Befehl "openapi-generator-cli" ist entweder falsch geschrieben oder konnte nicht gefunden werden`) | npm is older than 11.20.0 (e.g. Node 24.18.0 ships npm 11.16.0); switch to Node 26.13.1 (with nvm: `nvm install 26.13.1` and `nvm use 26.13.1`) or update npm, see [Install the prerequisites](#1-install-the-prerequisites) and [why npm 11.20.0 is required](#why-npm-11200-is-required), then build again |
 | Dashboard build fails with missing API types (e.g. `Disruption`) | run `npm run generate:api` in `services/operator-frontend` before building it by hand |
 | Port 8080 in use | stop the other server, or `set PORT=8081` before `run-backend.bat`; on Linux/macOS `cd services/planb_backend && ./mvnw spring-boot:run -Dspring-boot.run.arguments=--server.port=8081` |
 | `401` in the dashboard or account request | wrong staff username/password; restart the backend with the intended credentials |
 | `403` on staff write requests | the `X-Requested-With: XMLHttpRequest` header is missing |
 | App cannot log in | create the practice account again after each backend restart; check the server address |
 | Phone cannot connect | same trusted network, backend started with `--share`, firewall allows Java/Docker, or use USB + `adb reverse` |
+| Dashboard opens on the computer under its Wi-Fi address, but not on the phone in the same Wi-Fi | the Wi-Fi isolates devices from each other (common in venue/guest networks); use the computer's mobile hotspot (`http://192.168.137.1:8080/` on Windows) or USB + `adb reverse`, see the [Windows cheatsheet](CHEATSHEET-windows.md) |
 | Device not listed by `adb devices` | enable USB debugging, accept the prompt on the phone, try another cable/USB mode (file transfer) |
 | Map is empty | the map tiles need internet access; lists still work |
+
+### Why npm 11.20.0 is required
+
+`services/operator-frontend/package.json` blocks the install script of
+`@openapitools/openapi-generator-cli` on purpose (`"allowScripts": { "@openapitools/openapi-generator-cli": false }`);
+that script only shows a donation message. Older npm versions (e.g. 11.16) then also skip creating the
+`openapi-generator-cli` command in `node_modules/.bin`, so `npm run generate:api` fails. npm 11.20.0
+installs the command and still skips the script. Update npm instead of changing `allowScripts`: do not
+set the entry to `true` and do not run `npm approve-scripts` for this package.
 
 ## Making changes
 

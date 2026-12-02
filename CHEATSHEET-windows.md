@@ -1,8 +1,20 @@
-# Windows cheatsheet: local demo over USB
+# Windows cheatsheet: local demo over USB-C or WLAN
 
 This is the shortest path after installing the [prerequisites](CONTRIBUTING.md#1-install-the-prerequisites)
-and cloning the repository. It uses deliberately weak **demo-only** passwords, a local-only
-backend and synthetic data. Do not expose this setup to a network or use real patient data.
+and cloning the repository. It uses deliberately weak **demo-only** passwords and synthetic
+data. Never use real patient data.
+
+Choose how the app on the phone reaches the backend:
+
+- **USB-C:** the backend only listens on this computer; the phone reaches it through the cable
+  (`adb reverse`). Recommended, works on any network.
+- **WLAN:** the backend listens on the network; phone and computer must be in the **same
+  trusted network**. Recommended: the computer's own **Windows mobile hotspot** (works even
+  when the venue Wi-Fi isolates devices from each other, see step 5). Otherwise your phone
+  hotspot or home Wi-Fi, not a guest or public network. Traffic is unencrypted HTTP, and anyone
+  in that network can reach the dashboard and try the weak demo passwords.
+
+The phone needs a USB cable once to install the app in both cases.
 
 1. In PowerShell, from the repository root, build the backend and Android debug APK.
    Skip this step if both have already been built and are up to date:
@@ -12,7 +24,9 @@ backend and synthetic data. Do not expose this setup to a network or use real pa
    ```
 
 2. In the same terminal, start the backend. The staff login is `staffdemo` / `demo`.
-   Leave this terminal running:
+   Leave this terminal running.
+
+   **USB-C** (only this computer):
 
    ```powershell
    $env:STAFF_AUTH_USERNAME = 'staffdemo'
@@ -20,10 +34,24 @@ backend and synthetic data. Do not expose this setup to a network or use real pa
    java -jar .\services\planb_backend\target\planb-backend.jar --spring.profiles.active=demo --server.port=8080 --server.address=127.0.0.1 --insthealthcom.demo.allow-short-passwords=true
    ```
 
+   **WLAN** (all network interfaces): same commands, but with `--server.address=0.0.0.0`:
+
+   ```powershell
+   $env:STAFF_AUTH_USERNAME = 'staffdemo'
+   $env:STAFF_AUTH_PASSWORD = 'demo'
+   java -jar .\services\planb_backend\target\planb-backend.jar --spring.profiles.active=demo --server.port=8080 --server.address=0.0.0.0 --insthealthcom.demo.allow-short-passwords=true
+   ```
+
+   If the Windows firewall asks whether Java may communicate, allow it. Do not switch a shared
+   venue or public WLAN to the *Private* profile just for the demo; that loosens the firewall
+   for all devices in that network.
+
    Wait for the backend to finish starting. Open <http://localhost:8080/operator/> and
    sign in with the staff login. There is no password prompt at startup because the
-   password is supplied through the environment variable. The script shortcut also skips
-   its prompt when `STAFF_AUTH_PASSWORD` is already set.
+   password is supplied through the environment variable. The script shortcut
+   (`scripts\run-backend.bat`, with `--share` for WLAN) also skips its prompt when
+   `STAFF_AUTH_PASSWORD` is already set.
+
 3. Open a **second** PowerShell terminal in the repository root. Create the practice
    login `praxis_huber` / `praxis`; when prompted, enter the staff password `demo`:
 
@@ -36,20 +64,69 @@ backend and synthetic data. Do not expose this setup to a network or use real pa
    command line can expose them in shell history and process listings; use this only for
    disposable demo credentials.
 
-4. Enable USB debugging on the Android phone, connect it via USB-C, unlock it and accept
-   the authorization prompt. From the repository root in the second terminal:
+4. Install the app (needs USB-C in both cases). Enable USB debugging on the Android phone,
+   connect it via USB-C, unlock it and accept the authorization prompt. In the second terminal:
 
    ```powershell
    adb devices
-   adb install -r mobil\app\build\app\outputs\flutter-apk\app-debug.apk
-   adb reverse tcp:8080 tcp:8080
+   adb uninstall de.kvb.kvb_status_app
+   adb install mobil\app\build\app\outputs\flutter-apk\app-debug.apk
    ```
 
-   `adb devices` must show the phone as `device`. Open **Plan B**, enter
-   `http://localhost:8080/` as **Server-Adresse** and sign in with `praxis_huber` /
-   `praxis`. Keep the USB cable connected. See [USB-C setup](CONTRIBUTING.md#connect-the-app-to-the-backend-over-usb-c)
-   for troubleshooting and device selection. If `adb install -r` fails because the existing
-   app has an incompatible signature, uninstall it first; this deletes its local app data.
+   `adb devices` must show the phone as `device`. `adb uninstall` deletes the app's local data
+   (saved server address and login); it is needed when the installed app was built on another
+   computer (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`) and fails harmlessly if the app is not installed.
 
-After restarting the backend, repeat the account-creation step. Stop the backend with
+5. Connect the app to the backend.
+
+   **USB-C:** keep the cable connected and forward the phone's port 8080 to the computer:
+
+   ```powershell
+   adb reverse tcp:8080 tcp:8080
+   adb reverse --list
+   ```
+
+   The list must include `tcp:8080 tcp:8080`. Open **Plan B**, enter `http://localhost:8080/`
+   as **Server-Adresse** and sign in with `praxis_huber` / `praxis`. Repeat `adb reverse` after
+   reconnecting the cable. See [USB-C setup](CONTRIBUTING.md#connect-the-app-to-the-backend-over-usb-c)
+   for troubleshooting and device selection.
+
+   **WLAN via the computer's mobile hotspot (recommended):** the USB cable can be removed.
+
+   1. On the computer, open *Settings → Network & Internet → Mobile hotspot*
+      (German: *Einstellungen → Netzwerk und Internet → Mobiler Hotspot*), share the
+      connection from **WLAN** and turn the hotspot on. The computer stays connected to its
+      WLAN for internet access.
+   2. Connect the phone to the hotspot network shown there (network name and password are on
+      that page).
+   3. Find the computer's hotspot address:
+
+      ```powershell
+      ipconfig
+      ```
+
+      It is the IPv4 address of the adapter *LAN-Verbindung\** (English Windows:
+      *Local Area Connection\**) in the `192.168.137.x` range, usually `192.168.137.1`.
+   4. On the phone, open `http://192.168.137.1:8080/operator/` in the browser to check the
+      connection. Then open **Plan B**, enter `http://192.168.137.1:8080/` as
+      **Server-Adresse** and sign in with `praxis_huber` / `praxis`.
+
+   The backend does not need to be restarted when the hotspot is turned on. Turn the hotspot
+   off after the demo.
+
+   **WLAN via a shared network** (home Wi-Fi or phone hotspot that both devices join): use the
+   **IPv4 address** of the computer's WLAN adapter from `ipconfig` (German Windows:
+   *Drahtlos-LAN-Adapter WLAN → IPv4-Adresse*), e.g. `192.168.1.20`, not the address of a VPN,
+   Docker or WSL adapter. Test `http://192.168.1.20:8080/operator/` in the phone's browser, then
+   enter `http://192.168.1.20:8080/` as **Server-Adresse**. Do not enter `0.0.0.0` or
+   `localhost` here.
+
+   If the dashboard opens on the computer under its WLAN address but not on the phone, the
+   WLAN most likely isolates devices from each other (client isolation, common in venue, event,
+   guest and public networks; `ping <phone-ip>` from the computer gets no reply). Nothing on the
+   computer can change that: use the computer's mobile hotspot or USB-C instead. Otherwise check
+   that the backend was started with `--server.address=0.0.0.0`, that Java is allowed through
+   the firewall, and that no VPN is active on the computer or phone.
+
+After restarting the backend, repeat the account-creation step (step 3). Stop the backend with
 `Ctrl+C`; close its terminal to remove the demo password from that terminal's environment.
