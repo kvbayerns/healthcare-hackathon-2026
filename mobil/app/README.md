@@ -30,7 +30,7 @@ Without a backend the app shows demo messages; a demo survey appears after 15 se
 ## 2. Connect it to the dashboard / backend
 
 Start the Spring Boot backend (Java 25 or newer; configure staff credentials as
-described in the [root README](../../README.md#3-configure-staff-access-and-start-the-backend)):
+described in the [contributing guide](../../CONTRIBUTING.md#4-start-the-backend)):
 
 ```bash
 ./scripts/run-dashboard.sh --share      # prints e.g. http://10.39.0.135:8080/
@@ -53,7 +53,7 @@ Or **type the address on the login screen** (field "Server-Adresse"):
 No rebuild is needed when the laptop's IP changes. A nonempty server address
 uses backend login, not the offline demo credentials. Configure the backend's
 staff credentials, then create a practice account using the authenticated
-`POST /api/kvb/accounts` request in the [root README](../../README.md#5-create-a-practice-account).
+`POST /api/kvb/accounts` request in the [contributing guide](../../CONTRIBUTING.md#5-create-a-practice-account).
 
 Test it: in the dashboard open **Message Campaigns → New message**, choose
 **"App practice: Praxis Dr. Huber"** as centre. The message shows up in the app within

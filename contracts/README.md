@@ -22,4 +22,4 @@ tests against the generated JAR:
 
 The contract test starts an isolated in-memory service and checks actual practice
 and operator responses against their schemas through a complete workflow. For
-the Java and PostgreSQL integration tests, see the [backend test guide](../README.md#backend-tests).
+the Java and PostgreSQL integration tests, see the [backend test guide](../CONTRIBUTING.md#7-run-the-tests).

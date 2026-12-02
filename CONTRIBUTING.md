@@ -13,9 +13,13 @@ Plan B consists of:
 | API contracts | [`contracts`](contracts) | OpenAPI |
 
 Local demo mode uses an in-memory H2 database with synthetic data. **All demo data
-and accounts are lost when the backend stops.** Never use real patient data or
-production credentials.
+and accounts are lost when the backend stops.** The production profile uses PostgreSQL
+and never loads demo data. Docker and a separate database are not needed for the local
+demo. Never use real patient data or production credentials.
 
+**Shortest path:** install the prerequisites (step 1), start the backend with the
+script in [step 4](#script-shortcuts) (no separate build needed), create a practice
+account (step 5) and run the app (step 6).
 For a quick Windows demo over USB-C or WLAN, see the [Windows cheatsheet](CHEATSHEET-windows.md).
 
 ## 1. Install the prerequisites
@@ -25,11 +29,14 @@ For a quick Windows demo over USB-C or WLAN, see the [Windows cheatsheet](CHEATS
 | Git | any recent | everything |
 | Java JDK (e.g. Eclipse Temurin) | **25 or 26** for both builds | backend requires 25+; Android's Gradle wrapper supports up to 26 |
 | Node.js + npm | **26.13.1 recommended** (includes npm 11.20.0, as in CI); also 22.22.3–22.x or 24.15.0–24.x with **npm 11.20.0 or newer** | operator dashboard (built by Maven) |
-| Flutter SDK | 3.47.9 (as in CI); Android build also verified with 3.50.1 | practice app |
+| Flutter SDK | 3.47.9 (as in CI, Dart 3.13.7 or newer); Android build also verified with 3.50.1 | practice app |
 | Android SDK incl. command-line tools and platform-tools (`adb`); Android Studio optional | current | Android app on emulator or phone |
 | Docker (Desktop) | current | optional: backend in Docker, local Keycloak (OIDC), backend tests |
 | curl | any | creating practice accounts (built into Windows 10+ and macOS) |
 | Xcode | current | optional, macOS only: iOS simulator / iPhone |
+
+You also need an internet connection for the first dependency download and for the
+dashboard's map library, tiles and fonts.
 
 ### Windows
 
@@ -365,6 +372,16 @@ scripts\run-backend.bat --oidc      :: also start a local Keycloak and enable OI
 The script uses the staff user `staffdemo` (override with `STAFF_AUTH_USERNAME`) and asks for a
 password unless `STAFF_AUTH_PASSWORD` is set. With `--share` it prints your network address.
 
+Without a prior build (step 3), `run-dashboard.cmd` starts the backend with
+`mvnw spring-boot:run`. In PowerShell:
+
+```powershell
+$env:STAFF_AUTH_USERNAME = 'staffdemo'
+$securePassword = Read-Host 'Staff password' -AsSecureString
+$env:STAFF_AUTH_PASSWORD = [System.Net.NetworkCredential]::new('', $securePassword).Password
+.\scripts\run-dashboard.cmd           # or: .\scripts\run-dashboard.cmd --share
+```
+
 **Linux/macOS:**
 
 ```bash
@@ -374,11 +391,47 @@ export STAFF_AUTH_PASSWORD
 ./scripts/run-dashboard.sh            # or: ./scripts/run-dashboard.sh --share
 ```
 
-(`run-dashboard.sh` starts the backend with `mvnw spring-boot:run`; it does not need step 3.
-On macOS's default zsh, run `bash` first. For OIDC see the [README](README.md#4-open-the-dashboard).)
+`run-dashboard.sh` also starts the backend with `mvnw spring-boot:run` and does not need
+step 3. On macOS's default zsh, run `bash` first. The password prompt keeps the password
+out of shell history. The first start downloads dependencies and may take a few minutes.
 
 The same security precautions above apply to `--share`. For Docker, allow Docker through
 the firewall if necessary.
+
+### Open the dashboard
+
+Open <http://localhost:8080/operator/> and sign in with `staffdemo` and the staff password.
+Use **Crisis map** in the navigation to open the live map. If the dashboard cannot load,
+check the backend terminal for startup errors. For compatibility, `/` and `/v2` (or `/v2/`)
+redirect to the Angular dashboard at `/operator/`.
+
+### Optional: OIDC sign-in with a local Keycloak
+
+To use Keycloak OIDC in `/operator/`, start the local demo realm (needs Docker) and enable the
+runtime configuration before starting the backend (on Windows, `scripts\run-backend.bat --oidc`
+does this for you):
+
+```bash
+docker compose --project-name planb-oidc-demo -f infra/local/oidc/compose.yaml up -d
+export OPERATOR_OIDC_ENABLED=true
+export OPERATOR_OIDC_AUTHORITY=http://localhost:8180/realms/kvb-demo
+export OPERATOR_OIDC_CLIENT_ID=operator-web
+export OPERATOR_OIDC_ISSUER_URI=http://localhost:8180/realms/kvb-demo
+export OPERATOR_OIDC_JWK_SET_URI=http://localhost:8180/realms/kvb-demo/protocol/openid-connect/certs
+export OPERATOR_OIDC_AUDIENCE=operator-api
+./scripts/run-dashboard.sh
+```
+
+Sign in to the dashboard with the synthetic local account `operatordemo` /
+`operator-demo-password`. This realm is for local testing only; never use its credentials in
+production. OIDC sign-out applies to `/operator/`. Stop the local identity provider with
+`docker compose --project-name planb-oidc-demo -f infra/local/oidc/compose.yaml down --volumes`.
+
+### Production
+
+For HTTPS and the PostgreSQL production profile, see the
+[Azure deployment guide](docs/azure-container-apps-deployment.md) and the
+[practice app](mobil/app/README.md#2-connect-it-to-the-dashboard--backend) instructions.
 
 ## 5. Create a practice account
 
@@ -402,6 +455,9 @@ Remove-Variable staff, basic, headers
 ```
 
 **Linux/macOS (bash):**
+
+The same command works in Git Bash on Windows. curl prompts for the staff password; the
+`X-Requested-With` header is the required CSRF header.
 
 ```bash
 curl -fsS --user staffdemo \
@@ -538,24 +594,46 @@ flutter devices
 flutter run --dart-define=API_BASE_URL=http://localhost:8080/ --dart-define=MESSAGES_FROM_BACKEND=true
 ```
 
-Server address: `http://localhost:8080/` for Chrome or the iOS simulator,
-`http://10.0.2.2:8080/` for the Android emulator. An empty address starts the offline demo
-(`praxis` / `praxis`). For a real iPhone see [mobil/app/README.md](mobil/app/README.md).
+Choose a device if Flutter asks. Server address: `http://localhost:8080/` for Chrome or the
+iOS simulator, `http://10.0.2.2:8080/` for the Android emulator, or the network address
+printed by `--share` for a real device. For a real iPhone use the Mac's `.local` host name as
+described in the [practice app guide](mobil/app/README.md#3-install-on-a-real-iphone).
+A previously saved server address takes precedence over the build-time default; change it in
+the login screen if necessary. An empty address starts the separate offline demo
+(`praxis` / `praxis`), not the backend account.
 
-### Check the connection
+### Build the practice app for separate web hosting
+
+```bash
+./scripts/build-web-app.sh
+```
+
+The build is written to `mobil/app/build/web`; it is not copied into or served by the
+backend, whose only browser app is the Angular operator dashboard at `/operator/`. A browser
+build must be hosted separately and configured to reach the backend API.
+
+### Check the connection and stop
 
 In the dashboard open **Message Campaigns → New survey**, choose **Practices → Add all app
-practices** and send it. The app shows it within about five seconds; answer it and check the
-response in the dashboard.
+practices** and send it. The app polls about every five seconds; answer the survey and check
+the response in the dashboard. Demo simulations are labelled and are not real practice responses.
+
+Stop Flutter with `q` in its terminal and the backend with `Ctrl+C`. After a restart, create
+the practice account again.
 
 ## 7. Run the tests
 
-Backend and contract tests (need Docker for Testcontainers):
+Backend and contract tests (need a running Docker-compatible container runtime, even though
+the local H2 demo does not):
 
 ```bash
 (cd services/planb_backend && ./mvnw verify)                       # Windows: mvnw.cmd verify
 (cd services/operator-client && npm ci && npm run test:contracts)
 ```
+
+`verify` runs the Spring HTTP tests and PostgreSQL/Flyway integration tests using isolated
+Testcontainers, including a packaged production-profile restart. The contract test starts the
+JAR produced by `verify` against an isolated in-memory demo database.
 
 Operator dashboard:
 
@@ -565,7 +643,14 @@ npm ci
 npm test
 npx playwright install chromium
 npx playwright test
+npm run test:oidc
+npm run build
 ```
+
+The default Playwright run packages and starts its own H2-backed demo server. Map tiles need
+network access; the incident and practice lists remain usable without them. `npm run test:oidc`
+starts an isolated local Keycloak realm and Spring backend, then checks OIDC login, an API read,
+CSRF rejection/acceptance and OIDC logout; it requires Docker and stops its Keycloak container.
 
 Practice app:
 
@@ -592,13 +677,14 @@ flutter test
 | Problem | Solution |
 |---|---|
 | `java`, `flutter` or `adb` not found | finish the installation, check `PATH`/`JAVA_HOME`/`ANDROID_HOME`, open a new terminal |
+| Android app cannot reach a plain-HTTP backend | Android release builds require HTTPS; use the debug build for the local demo |
 | Wrong Java version is used | point `JAVA_HOME` to the JDK 25+ installation |
 | Android build uses the wrong JDK | run `flutter doctor -v` to see which Java Flutter uses; select JDK 25 or 26 with `flutter config --jdk-dir=<path-to-jdk>` |
 | `npm ci` fails with `UNABLE_TO_GET_ISSUER_CERT_LOCALLY` | replace `cafile` in your user `.npmrc` with `NODE_EXTRA_CA_CERTS`, see [Behind a company proxy](#behind-a-company-proxy) |
 | `generate:api` fails with `openapi-generator-cli` not found (Windows: `Der Befehl "openapi-generator-cli" ist entweder falsch geschrieben oder konnte nicht gefunden werden`) | npm is older than 11.20.0 (e.g. Node 24.18.0 ships npm 11.16.0); switch to Node 26.13.1 (with nvm: `nvm install 26.13.1` and `nvm use 26.13.1`) or update npm, see [Install the prerequisites](#1-install-the-prerequisites) and [why npm 11.20.0 is required](#why-npm-11200-is-required), then build again |
 | Dashboard build fails with missing API types (e.g. `Disruption`) | run `npm run generate:api` in `services/operator-frontend` before building it by hand |
 | Port 8080 in use | stop the other server, or `set PORT=8081` before `run-backend.bat`; on Linux/macOS `cd services/planb_backend && ./mvnw spring-boot:run -Dspring-boot.run.arguments=--server.port=8081` |
-| `401` in the dashboard or account request | wrong staff username/password; restart the backend with the intended credentials |
+| `401` in the dashboard or account request | wrong staff username/password; restart the backend with the intended credentials. The practice app needs the separate practice account from step 5 |
 | `403` on staff write requests | the `X-Requested-With: XMLHttpRequest` header is missing |
 | App cannot log in | create the practice account again after each backend restart; check the server address |
 | Phone cannot connect | same trusted network, backend started with `--share`, firewall allows Java/Docker, or use USB + `adb reverse` |
@@ -615,10 +701,52 @@ that script only shows a donation message. Older npm versions (e.g. 11.16) then 
 installs the command and still skips the script. Update npm instead of changing `allowScripts`: do not
 set the entry to `true` and do not run `npm approve-scripts` for this package.
 
+## Repository structure
+
+```text
+mobil/app/                    Flutter practice app
+services/planb_backend/       Spring Boot API + KVB dashboard (default backend)
+services/operator-frontend/   Angular operator dashboard and integration tests
+services/operator-client/     contract merge and validation tooling
+contracts/                    Shared API contracts (OpenAPI + decisions)
+docs/                         Challenge docs, handover spec, crisis-map concept, deployment guide
+scripts/                      Local start, build, Flutter web build and data helpers
+testdata/synthetic/           Synthetic-only demo and test data
+infra/local/                  Local development infrastructure (e.g. Keycloak for OIDC)
+presentation/                 Final slides and demo materials
+archive/status-backend/       Historical Quarkus service, kept for comparison only
+```
+
+The packaged backend runs with `java -jar services/planb_backend/target/planb-backend.jar`
+(build it as in step 3, configure staff credentials as in step 4). The
+[Azure deployment guide](docs/azure-container-apps-deployment.md) describes the PostgreSQL
+production profile. The documentation under [`archive/status-backend/`](archive/status-backend/)
+is historical.
+
+## API contracts
+
+The app and operator dashboard have separate machine-readable contracts:
+[`contracts/practice-openapi.yaml`](contracts/practice-openapi.yaml) and
+[`contracts/operator-openapi.yaml`](contracts/operator-openapi.yaml).
+The Spring Boot build merges both contracts and uses OpenAPI Generator 7.28.0's `spring`
+server generator for the interfaces implemented by the Spring MVC service. The Angular
+dashboard calls the operator API; `services/operator-client` provides contract merging and
+validation. The Flutter practice client is generated from the practice contract using the
+same generator version. Domain decisions are in [`contracts/mobile-api.md`](contracts/mobile-api.md).
+
+| Who | Endpoints |
+|---|---|
+| Practice app | `POST /auth/login`, `GET /api/practice/messages`, `POST /api/practice/messages/{id}/answers`, `/api/practice/disruptions` |
+| KVB dashboard | `GET /api/status`, `POST/GET /api/kvb/messages`, `GET /api/kvb/messages/{id}/answers`, `POST /api/kvb/accounts` |
+
+The `/operator/` dashboard uses OIDC bearer tokens when enabled and falls back to Basic auth
+when OIDC is disabled; the practice app uses a separate device Bearer token. Use HTTPS and a
+trusted proxy configuration outside local demos.
+
 ## Making changes
 
 - Work on a branch and open a pull request against `main`.
-- When changing an endpoint, change the contract in [`contracts/`](contracts) first
-  (see [`contracts/mobile-api.md`](contracts/mobile-api.md)).
+- When changing an endpoint, change the relevant contract in [`contracts/`](contracts) first
+  (see [API contracts](#api-contracts)).
 - Run the tests of the parts you changed (step 7) before opening the pull request.
 - Never commit real personal data, credentials, tokens or `.env` files.
