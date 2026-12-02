@@ -29,6 +29,9 @@ In situations of natural, medical or political crises, we - the associations of 
 
 ## Start Plan B locally: step by step
 
+For a full developer setup from scratch on Windows, Linux or macOS, including the
+Windows helper scripts, see [CONTRIBUTING.md](CONTRIBUTING.md).
+
 This starts the Spring Boot backend and dashboard, then connects a practice app.
 The default demo uses in-memory H2 and synthetic data; **all demo changes and
 accounts are lost when the backend stops**. The production profile uses

@@ -1,0 +1,551 @@
+# Contributing to Plan B
+
+This guide walks you through setting up a developer machine from scratch on
+**Windows** or **Linux/macOS**, building all parts, and running the local demo.
+Do every step yourself; nothing here installs software automatically.
+
+Plan B consists of:
+
+| Part | Folder | Technology |
+|---|---|---|
+| Backend + KVB operator dashboard | [`services/planb_backend`](services/planb_backend) + [`services/operator-frontend`](services/operator-frontend) | Spring Boot (Java 25), Angular; the Maven build also builds the dashboard |
+| Practice app | [`mobil/app`](mobil/app) | Flutter (Android, iOS, web) |
+| API contracts | [`contracts`](contracts) | OpenAPI |
+
+Local demo mode uses an in-memory H2 database with synthetic data. **All demo data
+and accounts are lost when the backend stops.** Never use real patient data or
+production credentials.
+
+## 1. Install the prerequisites
+
+| Tool | Version | Needed for |
+|---|---|---|
+| Git | any recent | everything |
+| Java JDK (e.g. Eclipse Temurin) | **25 or 26** for both builds | backend requires 25+; Android's Gradle wrapper supports up to 26 |
+| Node.js + npm | 22.22.3–22.x, 24.15.0–24.x or 26+ | operator dashboard (built by Maven) |
+| Flutter SDK | 3.47.9 (as in CI); Android build also verified with 3.50.1 | practice app |
+| Android SDK incl. command-line tools and platform-tools (`adb`); Android Studio optional | current | Android app on emulator or phone |
+| Docker (Desktop) | current | optional: backend in Docker, local Keycloak (OIDC), backend tests |
+| curl | any | creating practice accounts (built into Windows 10+ and macOS) |
+| Xcode | current | optional, macOS only: iOS simulator / iPhone |
+
+### Windows
+
+The `winget` commands are optional shortcuts; you can also use the installers from the linked websites.
+Run the verification commands below in a **new** terminal after installation so `PATH` changes take effect.
+
+1. **Git:** <https://git-scm.com/download/win> or `winget install Git.Git`.
+   Git Bash is included and useful for the `*.sh` scripts.
+   Verify with `git --version`.
+2. **Java 25:** <https://adoptium.net> (Temurin 25, select "Set JAVA_HOME" in the installer) or
+   `winget install EclipseAdoptium.Temurin.25.JDK`.
+   Verify with `java -version` and `javac -version`; use JDK 25 or 26 for both builds.
+3. **Node.js:** <https://nodejs.org> (LTS 24.x) or `winget install OpenJS.NodeJS.LTS`.
+   Verify with `node --version` (see the supported versions above) and `npm --version`.
+4. **Flutter:** download the Windows zip from <https://docs.flutter.dev/get-started/install/windows>,
+   extract it to a path without spaces (e.g. `C:\dev\flutter`) and add `C:\dev\flutter\bin` to the
+   user `PATH` (*Settings → System → About → Advanced system settings → Environment Variables*).
+   Verify with `flutter --version` and `dart --version`; compare with the versions above.
+5. **Android SDK (choose one; Android Studio is optional):**
+   - **With Android Studio:** <https://developer.android.com/studio> or
+     `winget install Google.AndroidStudio`. Start it once and install, via *SDK Manager*,
+     the **Android SDK**, **SDK Platform-Tools**, **SDK Command-line Tools** and a system
+     image if you want an emulator. Verify the IDE version via *Help → About*.
+   - **Command-line tools only:** download the Windows zip from
+     <https://developer.android.com/studio#command-line-tools-only>.
+     Extract its contents into `%LOCALAPPDATA%\Android\Sdk\cmdline-tools\latest` so that
+     `latest` directly contains `bin`, `lib`, `NOTICE.txt` and `source.properties`.
+     The executable must be at
+     `%LOCALAPPDATA%\Android\Sdk\cmdline-tools\latest\bin\sdkmanager.bat`,
+     **not** `cmdline-tools\bin` or `cmdline-tools\latest\cmdline-tools\bin`.
+     Keep any existing SDK components; do not replace the entire SDK directory.
+
+   For either option, set the user environment variable `ANDROID_HOME` to
+   `%LOCALAPPDATA%\Android\Sdk` (or your actual SDK location) and add
+   `%ANDROID_HOME%\platform-tools` and `%ANDROID_HOME%\cmdline-tools\latest\bin`
+   to the user `PATH`. Open a **new Command Prompt** and verify:
+
+   ```bat
+   sdkmanager.bat --version
+   sdkmanager.bat --install "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+   adb version
+   flutter doctor --android-licenses
+   flutter doctor -v
+   ```
+
+   Accept the Android licenses interactively. The Android toolchain check should pass;
+   if Flutter requests another SDK platform or build-tools version, install that version
+   with `sdkmanager.bat` too. If it reports `cmdline-tools component is missing`, check
+   the extraction layout above and that `ANDROID_HOME` points to the SDK root, not
+   the command-line tools directory.
+6. **Docker Desktop (optional):** <https://www.docker.com/products/docker-desktop/> or
+   `winget install Docker.DockerDesktop`.
+   Start Docker Desktop, then run `docker --version` to check the CLI and `docker info`
+   to confirm that the Docker engine is running.
+
+Open a **new** terminal afterwards so the `PATH` changes take effect.
+
+### macOS
+
+With [Homebrew](https://brew.sh):
+
+```bash
+brew install git node
+brew install --cask temurin@25 flutter android-studio
+brew install --cask docker          # optional
+```
+
+For iOS also install Xcode from the App Store, then run
+`sudo xcodebuild -runFirstLaunch` and `sudo gem install cocoapods` (or `brew install cocoapods`).
+Start Android Studio once and install the Android SDK, Platform-Tools and Command-line Tools
+via *SDK Manager*. Add to `~/.zshrc`:
+
+```bash
+export ANDROID_HOME="$HOME/Library/Android/sdk"
+export PATH="$PATH:$ANDROID_HOME/platform-tools"
+```
+
+### Linux (Debian/Ubuntu)
+
+```bash
+sudo apt update
+sudo apt install -y git curl unzip xz-utils zip libglu1-mesa
+```
+
+- **Java 25:** install Temurin 25 from the [Adoptium apt repository](https://adoptium.net/installation/linux/)
+  (`sudo apt install temurin-25-jdk`) or with [SDKMAN!](https://sdkman.io) (`sdk install java 25-tem`).
+- **Node.js:** use [nvm](https://github.com/nvm-sh/nvm) (`nvm install 24`) or the
+  [NodeSource packages](https://github.com/nodesource/distributions); distribution packages are often too old.
+- **Flutter:** follow <https://docs.flutter.dev/get-started/install/linux> (tar archive or `sudo snap install flutter --classic`).
+- **Android Studio:** <https://developer.android.com/studio> (or `sudo snap install android-studio --classic`);
+  install the SDK, Platform-Tools and Command-line Tools via *SDK Manager*. Add to `~/.bashrc`:
+
+  ```bash
+  export ANDROID_HOME="$HOME/Android/Sdk"
+  export PATH="$PATH:$ANDROID_HOME/platform-tools"
+  ```
+- **Docker (optional):** <https://docs.docker.com/engine/install/>; add yourself to the `docker` group.
+- For a USB-connected Android phone, your user may need to be in the `plugdev` group.
+
+### All systems: finish the setup
+
+```bash
+flutter doctor --android-licenses   # accept the Android licenses
+flutter doctor                      # fix everything it reports for the platforms you need
+```
+
+For Android-only development, missing **Chrome**, **Visual Studio** (the Windows desktop
+C++ toolchain, not VS Code), or **Android Studio** can be ignored once the **Android
+toolchain** check passes. Android Studio is not required when using the command-line
+SDK tools. For web development with the installed Edge browser, use `flutter run -d edge`.
+
+Check the versions:
+
+```bash
+git --version
+java -version        # 25 or newer
+node --version
+npm --version
+flutter --version
+adb version
+docker --version     # optional
+```
+
+### Behind a company proxy
+
+The project only uses public repositories (Maven Central, registry.npmjs.org, pub.dev,
+Google/Maven for Android). Each npm project contains an `.npmrc` that pins the public npm
+registry, so a company registry in your user `.npmrc` (e.g. Artifactory) is ignored for this
+repository. Only the proxy needs to be configured, per tool:
+
+| Tool | Proxy configuration |
+|---|---|
+| npm, Flutter/pub, curl, Docker builds | environment variables `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY` (include `localhost,127.0.0.1`) |
+| Maven (`mvnw`) | `<proxies>` section in `~/.m2/settings.xml` (Windows: `%USERPROFILE%\.m2\settings.xml`); Maven ignores the environment variables |
+| Gradle (Android build) | `systemProp.http(s).proxyHost`/`proxyPort` in `~/.gradle/gradle.properties` |
+
+Check your user `.npmrc` (`npm config list`) for settings that break public downloads:
+
+- `cafile=...` **replaces** Node's public CA list with the given file, so registry.npmjs.org fails
+  with `UNABLE_TO_GET_ISSUER_CERT_LOCALLY`. Remove the `cafile` line and set the environment
+  variable `NODE_EXTRA_CA_CERTS` to the same file instead; it **adds** the company certificates,
+  so company and public registries both work.
+- `ignore-scripts=true` is fine; the Maven build runs the required steps explicitly. When you run
+  `npm start`, `npm test` or `npm run build` by hand, run `npm run generate:api` first.
+
+If your proxy inspects TLS traffic, also import its root certificate into the Java truststore
+used by Maven/Gradle.
+
+## 2. Get the repository
+
+```bash
+git clone https://github.com/kvbayerns/healthcare-hackathon-2026.git
+cd healthcare-hackathon-2026
+```
+
+All following commands start in the repository root.
+
+## 3. Build
+
+The first build downloads all dependencies and takes several minutes. The commands below
+show the steps performed by `scripts\building-all.bat`; run them from the repository root
+and stop if a command fails.
+
+### Build manually
+
+**Windows (PowerShell):**
+
+```powershell
+java -version
+node --version
+npm --version
+flutter --version                  # only needed for the app
+
+cd services\planb_backend
+.\mvnw.cmd -B "-DskipTests" package
+cd ..\..
+
+cd mobil\app
+flutter pub get
+flutter build apk --debug --dart-define=API_BASE_URL=http://localhost:8080/ --dart-define=MESSAGES_FROM_BACKEND=true
+cd ..\..
+```
+
+`mvnw.cmd` is the repository's Maven wrapper, not the build-all script. Maven installs
+the operator-client and dashboard npm dependencies, merges the server contracts, generates
+the APIs, builds the Angular dashboard and packages it in the backend jar. `-DskipTests`
+skips running tests. To build only the backend and dashboard, omit the Flutter commands.
+Replace the `API_BASE_URL` value if you want a different pre-filled server address.
+Flutter may install additional Android SDK components during the first APK build.
+
+**Linux/macOS:**
+
+```bash
+(cd services/planb_backend && ./mvnw -B -DskipTests package)
+(cd mobil/app && flutter pub get && flutter build apk --debug \
+  --dart-define=API_BASE_URL=http://localhost:8080/ --dart-define=MESSAGES_FROM_BACKEND=true)
+```
+
+### Windows build script shortcut
+
+```bat
+scripts\building-all.bat            :: backend + dashboard + Android debug APK
+scripts\building-all.bat --no-app   :: backend + dashboard only (no Flutter needed)
+```
+
+The script uses `API_BASE_URL` from the environment if set; otherwise it defaults to
+`http://localhost:8080/`.
+
+The Android build uses Gradle 9.5.0 and Android Gradle Plugin 9.1.1. Flutter 3.50.1
+warns that support for this AGP version and the Kotlin plugin will be dropped in a future
+release; these warnings do not prevent the debug APK build.
+
+Results:
+
+- `services/planb_backend/target/planb-backend.jar` – backend incl. dashboard
+- `mobil/app/build/app/outputs/flutter-apk/app-debug.apk` – Android app
+
+The app is built as a **debug** APK on purpose: Android release builds only allow HTTPS,
+and the local demo uses plain HTTP. `API_BASE_URL` only pre-fills the server address on the
+login screen; it can be changed there without rebuilding.
+
+## 4. Start the backend
+
+There are no default staff credentials; you choose them for each start.
+
+### Start manually for access over Wi-Fi
+
+Build the backend first (step 3). On the backend computer, start it from the repository root:
+
+**Windows (PowerShell):**
+
+```powershell
+$env:STAFF_AUTH_USERNAME = 'staffdemo'
+$password = Read-Host 'Choose a staff password' -AsSecureString
+$env:STAFF_AUTH_PASSWORD = [System.Net.NetworkCredential]::new('', $password).Password
+java -jar .\services\planb_backend\target\planb-backend.jar --server.address=0.0.0.0
+```
+
+**Linux/macOS (bash):**
+
+```bash
+export STAFF_AUTH_USERNAME=staffdemo
+read -r -s -p 'Choose a staff password: ' STAFF_AUTH_PASSWORD; echo
+export STAFF_AUTH_PASSWORD
+java -jar services/planb_backend/target/planb-backend.jar --server.address=0.0.0.0
+```
+
+`0.0.0.0` makes the backend listen on all network interfaces; it is **not** the address
+to enter on the phone. Find the backend computer's Wi-Fi IPv4 address (on Windows, run
+`ipconfig` in another terminal and look under the Wi-Fi adapter). If it is, for example,
+`192.168.1.20`, use `http://192.168.1.20:8080/` as the app's server address.
+The phone and computer must be on the same network, and the firewall must allow Java
+through on port 8080.
+
+Open <http://localhost:8080/operator/> on the backend computer and sign in with the staff
+credentials. Leave the backend terminal running; stop it with `Ctrl+C`. The password remains
+in that terminal's environment until it is closed or removed (`Remove-Item Env:\STAFF_AUTH_PASSWORD`
+in PowerShell, `unset STAFF_AUTH_PASSWORD` in bash).
+
+**Security:** This exposes unencrypted HTTP and credentials on the network. Use only a
+trusted network and synthetic data.
+
+For access only from the backend computer (including a phone using `adb reverse`), replace
+`--server.address=0.0.0.0` with `--server.address=127.0.0.1`.
+
+### Script shortcuts
+
+**Windows:**
+
+```bat
+scripts\run-backend.bat             :: only this computer
+scripts\run-backend.bat --share     :: also phones/teammates on the same trusted network
+scripts\run-backend.bat --docker    :: build and run in Docker instead (no local Java/Node build)
+scripts\run-backend.bat --oidc      :: also start a local Keycloak and enable OIDC sign-in (needs Docker)
+```
+
+The script uses the staff user `staffdemo` (override with `STAFF_AUTH_USERNAME`) and asks for a
+password unless `STAFF_AUTH_PASSWORD` is set. With `--share` it prints your network address.
+
+**Linux/macOS:**
+
+```bash
+export STAFF_AUTH_USERNAME=staffdemo
+read -r -s -p 'Staff password: ' STAFF_AUTH_PASSWORD; echo
+export STAFF_AUTH_PASSWORD
+./scripts/run-dashboard.sh            # or: ./scripts/run-dashboard.sh --share
+```
+
+(`run-dashboard.sh` starts the backend with `mvnw spring-boot:run`; it does not need step 3.
+On macOS's default zsh, run `bash` first. For OIDC see the [README](README.md#4-open-the-dashboard).)
+
+The same security precautions above apply to `--share`. For Docker, allow Docker through
+the firewall if necessary.
+
+## 5. Create a practice account
+
+The practice app logs in with its own account, created by a staff user. Repeat this after
+every backend restart. Leave the backend running and open a **second terminal** on the
+backend computer.
+
+### Create an account manually
+
+**Windows (PowerShell):**
+
+```powershell
+$staff = Get-Credential -UserName 'staffdemo' -Message 'Enter the staff password from step 4'
+$basic = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes(
+    "$($staff.UserName):$($staff.GetNetworkCredential().Password)"))
+$headers = @{ Authorization = "Basic $basic"; 'X-Requested-With' = 'XMLHttpRequest' }
+$body = @{ username = 'praxis_demo'; practiceName = 'Praxis Dr. Huber' } | ConvertTo-Json
+Invoke-RestMethod -Method Post -Uri 'http://localhost:8080/api/kvb/accounts' `
+    -Headers $headers -ContentType 'application/json' -Body $body
+Remove-Variable staff, basic, headers
+```
+
+**Linux/macOS (bash):**
+
+```bash
+curl -fsS --user staffdemo \
+  -H 'Content-Type: application/json' \
+  -H 'X-Requested-With: XMLHttpRequest' \
+  --data '{"username":"praxis_demo","practiceName":"Praxis Dr. Huber"}' \
+  http://localhost:8080/api/kvb/accounts
+```
+
+Use the staff username and password chosen in step 4; change `staffdemo` above if you chose
+a different username. The response contains the practice `username` and generated `password`
+for signing in to the app. Do not commit or share these credentials. Change `praxis_demo`
+and `Praxis Dr. Huber` to create a different account. Reusing an existing username resets
+its password.
+
+### Windows script shortcut
+
+```bat
+scripts\create-practice-account.bat
+scripts\create-practice-account.bat praxis_huber "Praxis Dr. Huber"
+```
+
+The script prompts for the staff password and uses `staffdemo` unless `STAFF_AUTH_USERNAME`
+is set.
+
+## 6. Run the practice app
+
+### On an Android phone
+
+1. Build the debug APK as described in step 3. Start the backend and create a practice
+   account as described in steps 4 and 5.
+2. On the phone, enable *Developer options* (tap *Build number* seven times) and **USB debugging**.
+   Connect it via USB, unlock it and accept the USB debugging authorization prompt.
+   Check the connection:
+
+   ```bash
+   adb devices
+   ```
+
+   The phone must be listed as `device`, not `unauthorized`. If the prompt does not appear,
+   revoke USB debugging authorizations in the phone's developer options, reconnect it and
+   accept the prompt. If several devices are connected, select one for the following commands
+   with `ANDROID_SERIAL`: use `$env:ANDROID_SERIAL = '<serial>'` in PowerShell or
+   `export ANDROID_SERIAL='<serial>'` in bash.
+3. From the repository root, check whether the app is already installed:
+
+   ```bash
+   adb shell pm list packages de.kvb.kvb_status_app
+   ```
+
+   If the exact package `de.kvb.kvb_status_app` is listed, uninstall it before installing
+   the APK. **This deletes the app's local data**, including the saved server address and login:
+
+   ```bash
+   adb uninstall de.kvb.kvb_status_app
+   ```
+
+   Install the APK:
+
+   **Windows (PowerShell):**
+
+   ```powershell
+   adb install mobil\app\build\app\outputs\flutter-apk\app-debug.apk
+   ```
+
+   **Linux/macOS:**
+
+   ```bash
+   adb install mobil/app/build/app/outputs/flutter-apk/app-debug.apk
+   ```
+
+4. Choose how the app connects to the backend, then open the app and set **Server-Adresse**:
+
+   - **USB-C:** Follow [Connect the app to the backend over USB-C](#connect-the-app-to-the-backend-over-usb-c).
+   - **Wi-Fi:** Connect the phone and backend computer to the same network. Start the
+     backend for network access (step 4) and enter the backend computer's network address
+     in the app, e.g. `http://192.168.1.20:8080/`. Allow the connection through the firewall if needed.
+     No `adb reverse` or USB connection is required after installation. Use only a trusted
+     network: HTTP traffic and credentials are unencrypted.
+
+5. Sign in with the practice account from step 5.
+
+Only if you want to **install the app via LAN/Wi-Fi instead of USB**, connect ADB to the
+phone's already configured ADB TCP endpoint with `adb connect <phone-ip>:5555` before
+checking `adb devices`. This requires wireless ADB to have been set up on the phone first.
+It is not needed when installing via USB, even if the app later connects to the backend
+over Wi-Fi. The phone's IP for ADB is distinct from the backend computer's IP entered
+as the server address in the app.
+
+**Windows shortcut:** From the repository root, run `scripts\install-android-app.bat`
+(or `scripts\install-android-app.bat <ip>:5555` for an already configured adb TCP endpoint).
+It checks the device, uninstalls the existing app and its local data, installs the APK and
+attempts `adb reverse`. Open the app and sign in as described above.
+
+### Connect the app to the backend over USB-C
+
+This works without the phone and computer being on the same Wi-Fi. The cable carries the
+connection through ADB; it does not require the backend to be shared on the network.
+
+1. Install **Plan B** and authorize USB debugging as described above. Keep the phone
+   connected by USB-C and verify that `adb devices` lists it as `device`. If several devices
+   are connected, select the phone with `ANDROID_SERIAL` as described above.
+2. Start the backend on the computer and create a practice account (steps 4 and 5). For USB,
+   the backend may listen only on `127.0.0.1`; there is no need for `--share` or
+   `--server.address=0.0.0.0`. Leave it running and check that
+   <http://localhost:8080/operator/> opens on the computer.
+3. In a separate terminal on the computer, forward port 8080 on the phone to port 8080
+   on the computer:
+
+   ```bash
+   adb reverse tcp:8080 tcp:8080
+   adb reverse --list
+   ```
+
+   The list should include `tcp:8080 tcp:8080`. If the backend uses another port, replace
+   the **second** `8080` with that port; keep the first one for the phone's address below.
+4. Open **Plan B** on the phone, enter `http://localhost:8080/` as **Server-Adresse** and
+   sign in with the practice account. Here `localhost` is the phone's forwarded port, not
+   the computer's IP address.
+
+Keep the USB connection active while using the app. If the phone is disconnected or ADB
+restarts, check `adb devices` and `adb reverse --list` and repeat `adb reverse` if needed.
+If the backend restarts, create the practice account again because demo data is in memory.
+
+### On an emulator, simulator or in Chrome (development)
+
+```bash
+cd mobil/app
+flutter devices
+flutter run --dart-define=API_BASE_URL=http://localhost:8080/ --dart-define=MESSAGES_FROM_BACKEND=true
+```
+
+Server address: `http://localhost:8080/` for Chrome or the iOS simulator,
+`http://10.0.2.2:8080/` for the Android emulator. An empty address starts the offline demo
+(`praxis` / `praxis`). For a real iPhone see [mobil/app/README.md](mobil/app/README.md).
+
+### Check the connection
+
+In the dashboard open **Message Campaigns → New survey**, choose **Practices → Add all app
+practices** and send it. The app shows it within about five seconds; answer it and check the
+response in the dashboard.
+
+## 7. Run the tests
+
+Backend and contract tests (need Docker for Testcontainers):
+
+```bash
+(cd services/planb_backend && ./mvnw verify)                       # Windows: mvnw.cmd verify
+(cd services/operator-client && npm ci && npm run test:contracts)
+```
+
+Operator dashboard:
+
+```bash
+cd services/operator-frontend
+npm ci
+npm test
+npx playwright install chromium
+npx playwright test
+```
+
+Practice app:
+
+```bash
+cd mobil/app
+flutter analyze
+flutter test
+```
+
+## Script overview
+
+| Windows | Linux/macOS | Purpose |
+|---|---|---|
+| `scripts\building-all.bat` | commands in step 3 | build backend, dashboard and Android APK |
+| `scripts\run-backend.bat` | `scripts/run-dashboard.sh` | start backend + dashboard |
+| `scripts\run-dashboard.cmd` | `scripts/run-dashboard.sh` | start backend via `mvnw spring-boot:run` (no prior build) |
+| `scripts\create-practice-account.bat` | curl command in step 5 | create a practice login |
+| `scripts\install-android-app.bat` | adb commands in step 6 | replace the app on a connected phone |
+| – | `scripts/run-app.sh` | run the app on the running iOS simulator |
+| – | `scripts/build-web-app.sh` | build the practice app for separate web hosting |
+
+## Troubleshooting
+
+| Problem | Solution |
+|---|---|
+| `java`, `flutter` or `adb` not found | finish the installation, check `PATH`/`JAVA_HOME`/`ANDROID_HOME`, open a new terminal |
+| Wrong Java version is used | point `JAVA_HOME` to the JDK 25+ installation |
+| Android build uses the wrong JDK | run `flutter doctor -v` to see which Java Flutter uses; select JDK 25 or 26 with `flutter config --jdk-dir=<path-to-jdk>` |
+| `npm ci` fails with `UNABLE_TO_GET_ISSUER_CERT_LOCALLY` | replace `cafile` in your user `.npmrc` with `NODE_EXTRA_CA_CERTS`, see [Behind a company proxy](#behind-a-company-proxy) |
+| Dashboard build fails with missing API types (e.g. `Disruption`) | run `npm run generate:api` in `services/operator-frontend` before building it by hand |
+| Port 8080 in use | stop the other server, or `set PORT=8081` before `run-backend.bat`; on Linux/macOS `cd services/planb_backend && ./mvnw spring-boot:run -Dspring-boot.run.arguments=--server.port=8081` |
+| `401` in the dashboard or account request | wrong staff username/password; restart the backend with the intended credentials |
+| `403` on staff write requests | the `X-Requested-With: XMLHttpRequest` header is missing |
+| App cannot log in | create the practice account again after each backend restart; check the server address |
+| Phone cannot connect | same trusted network, backend started with `--share`, firewall allows Java/Docker, or use USB + `adb reverse` |
+| Device not listed by `adb devices` | enable USB debugging, accept the prompt on the phone, try another cable/USB mode (file transfer) |
+| Map is empty | the map tiles need internet access; lists still work |
+
+## Making changes
+
+- Work on a branch and open a pull request against `main`.
+- When changing an endpoint, change the contract in [`contracts/`](contracts) first
+  (see [`contracts/mobile-api.md`](contracts/mobile-api.md)).
+- Run the tests of the parts you changed (step 7) before opening the pull request.
+- Never commit real personal data, credentials, tokens or `.env` files.
