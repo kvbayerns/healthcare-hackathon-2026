@@ -18,8 +18,10 @@ Windows helpers (step-by-step usage in [CONTRIBUTING.md](../CONTRIBUTING.md)):
   and the Android debug APK.
 - `scripts\run-backend.bat [--share] [--docker] [--oidc]`: start the built backend,
   asking for the staff password if `STAFF_AUTH_PASSWORD` is not set.
-- `scripts\create-practice-account.bat [username] [practice name]`: create a practice
-  login on the running backend.
+- `scripts\create-practice-account.bat [username] [practice name] [password]`: create a
+  practice login on the running backend. Omit the password to generate one. Short demo
+  passwords require `--insthealthcom.demo.allow-short-passwords=true` at backend startup;
+  command-line passwords can appear in shell history and process listings.
 - `scripts\install-android-app.bat [ip:port]`: replace the app on a connected Android
   device and forward its `localhost:8080` to the backend via `adb reverse`.
 - `scripts\check-java.bat`: Java 25+ check used by the other scripts.

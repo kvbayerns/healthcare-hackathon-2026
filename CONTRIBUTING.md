@@ -16,6 +16,8 @@ Local demo mode uses an in-memory H2 database with synthetic data. **All demo da
 and accounts are lost when the backend stops.** Never use real patient data or
 production credentials.
 
+For a quick Windows USB demo, see the [Windows cheatsheet](CHEATSHEET-windows.md).
+
 ## 1. Install the prerequisites
 
 | Tool | Version | Needed for |
@@ -364,10 +366,14 @@ its password.
 ```bat
 scripts\create-practice-account.bat
 scripts\create-practice-account.bat praxis_huber "Praxis Dr. Huber"
+scripts\create-practice-account.bat praxis_huber "Praxis Dr. Huber" praxis
 ```
 
 The script prompts for the staff password and uses `staffdemo` unless `STAFF_AUTH_USERNAME`
-is set.
+is set. Without a third argument it generates a practice password. The short demo password
+in the third example requires the backend to have been started with
+`--insthealthcom.demo.allow-short-passwords=true`. Only use it with synthetic data in a
+local demo; command-line passwords can appear in shell history and process listings.
 
 ## 6. Run the practice app
 
