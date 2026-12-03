@@ -20,7 +20,8 @@ demo. Never use real patient data or production credentials.
 **Shortest path:** install the prerequisites (step 1), start the backend with the
 script in [step 4](#script-shortcuts) (no separate build needed), create a practice
 account (step 5) and run the app (step 6).
-For a quick Windows demo over USB-C or WLAN, see the [Windows cheatsheet](CHEATSHEET-windows.md).
+For a quick Windows demo over USB-C, WLAN, or an emulator, see the
+[Windows cheatsheet](CHEATSHEET-windows.md).
 
 ## 1. Install the prerequisites
 
@@ -586,7 +587,109 @@ Keep the USB connection active while using the app. If the phone is disconnected
 restarts, check `adb devices` and `adb reverse --list` and repeat `adb reverse` if needed.
 If the backend restarts, create the practice account again because demo data is in memory.
 
-### On an emulator, simulator or in Chrome (development)
+### On an Android emulator
+
+1. Start the backend and create a practice account as described in steps 4 and 5.
+   The backend can listen on `127.0.0.1`; `--share` is not needed. Keep it running.
+2. Create an Android Virtual Device (AVD) using Android Studio's Device Manager or, if
+   you do not already have an AVD, the Android SDK command-line tools below.
+
+   For an **x86-64 computer**, install the emulator and an Android 36 system image, list
+   the available device profiles, then create an AVD named `planb_pixel8pro` using the
+   larger `pixel_8_pro` profile. The commands use the SDK configured in step 1; make sure
+   `ANDROID_HOME` points to that SDK.
+
+   **Windows (PowerShell):**
+
+   ```powershell
+   sdkmanager.bat --install "emulator" "platform-tools" "system-images;android-36;google_apis;x86_64"
+   avdmanager.bat list device -c
+   avdmanager.bat create avd -n planb_pixel8pro -k "system-images;android-36;google_apis;x86_64" -d pixel_8_pro
+   ```
+
+   **Linux/macOS:**
+
+   ```bash
+   "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "emulator" "platform-tools" "system-images;android-36;google_apis;x86_64"
+   "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" list device -c
+   "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n planb_pixel8pro -k "system-images;android-36;google_apis;x86_64" -d pixel_8_pro
+   ```
+
+   Accept any SDK license prompts. To use another screen size, replace `pixel_8_pro` with
+   a profile ID from the device list. On an ARM64 computer, such as an Apple Silicon Mac,
+   replace `x86_64` with `arm64-v8a` in **both** commands. Run `sdkmanager.bat --list`
+   on Windows or `"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --list` on
+   Linux/macOS to find available images if needed. If `planb_pixel8pro` already exists,
+   choose a different name rather than overwriting it.
+
+   If `avdmanager` reports it could not load `devices.xml` but still lists device profiles
+   or creates the AVD, check the result with `flutter emulators` before retrying.
+
+   The commands use the SDK's `sdkmanager` and `avdmanager`, which Android now marks as
+   deprecated in favor of its newer [Android CLI](https://developer.android.com/tools/agents/android-cli).
+   They remain available in the SDK Command-Line Tools installed in step 1.
+
+   List and start the AVD:
+
+   ```bash
+   flutter emulators
+   flutter emulators --launch planb_pixel8pro
+   ```
+
+   Use the **emulator ID** from `flutter emulators` if you chose a different name. Wait
+   for Android to finish booting and leave the emulator window open; its title may show
+   `planb_pixel8pro:5554`. Then list running devices:
+
+   ```bash
+   flutter devices
+   ```
+
+   An entry such as `sdk gphone64 x86 64 (mobile) • emulator-5554` means the Android
+   emulator's **device ID** is `emulator-5554`. The number can differ; Windows or Edge
+   entries are not Android emulators. If several emulators are running,
+   `adb -s emulator-5554 emu avd name` identifies which AVD uses that device ID.
+3. From the repository root, run the app in debug mode. If the terminal is already in
+   the app directory, skip the `cd` command:
+
+   **Windows (PowerShell):**
+
+   ```powershell
+   cd mobil\app
+   flutter run -d emulator-5554 --dart-define=API_BASE_URL=http://10.0.2.2:8080/ --dart-define=MESSAGES_FROM_BACKEND=true
+   ```
+
+   **Linux/macOS:**
+
+   ```bash
+   cd mobil/app
+   flutter run -d emulator-5554 --dart-define=API_BASE_URL=http://10.0.2.2:8080/ --dart-define=MESSAGES_FROM_BACKEND=true
+   ```
+
+   Replace `emulator-5554` with the actual device ID. Flutter installs and starts the app
+   on the selected emulator; each AVD has its own installed apps and data. In the app, check that
+   **Server-Adresse** is `http://10.0.2.2:8080/` and sign in with the practice account.
+   Keep the backend and emulator running. `10.0.2.2` is the Android emulator's address for the host computer's loopback interface;
+   the emulator's own `localhost` is not the backend. No USB cable or `adb reverse` is needed.
+   The debug build allows HTTP for this local demo. To stop the emulator, close its window.
+
+#### Use the computer keyboard
+
+If typing on the computer keyboard does not work in the emulator:
+
+1. Close the emulator window.
+2. Open the AVD configuration. For the example `planb_pixel8pro` on Windows:
+
+   ```powershell
+   notepad "$env:USERPROFILE\.android\avd\planb_pixel8pro.avd\config.ini"
+   ```
+
+   On Linux/macOS, edit `~/.android/avd/planb_pixel8pro.avd/config.ini` instead.
+   Replace `planb_pixel8pro` with your AVD name if different.
+3. Change `hw.keyboard=no` to `hw.keyboard=yes` and save the file. If the setting is
+   missing, add `hw.keyboard=yes` on a new line.
+4. Restart the emulator, click an input field and type using the computer keyboard.
+
+### On an iOS simulator or in Chrome (development)
 
 ```bash
 cd mobil/app

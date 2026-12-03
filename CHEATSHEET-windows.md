@@ -1,10 +1,10 @@
-# Windows cheatsheet: local demo over USB-C or WLAN
+# Windows cheatsheet: local demo over USB-C, WLAN, or emulator
 
 This is the shortest path after installing the [prerequisites](CONTRIBUTING.md#1-install-the-prerequisites)
 and cloning the repository. It uses deliberately weak **demo-only** passwords and synthetic
 data. Never use real patient data.
 
-Choose how the app on the phone reaches the backend:
+Choose how the app reaches the backend:
 
 - **USB-C:** the backend only listens on this computer; the phone reaches it through the cable
   (`adb reverse`). Recommended, works on any network.
@@ -14,7 +14,8 @@ Choose how the app on the phone reaches the backend:
   hotspot or home Wi-Fi, not a guest or public network. Traffic is unencrypted HTTP, and anyone
   in that network can reach the dashboard and try the weak demo passwords.
 
-The phone needs a USB cable once to install the app in both cases.
+For a physical phone, a USB cable is needed once to install the app. An emulator does not
+need a phone or USB cable.
 
 1. In PowerShell, from the repository root, build the backend and Android debug APK.
    Skip this step if both have already been built and are up to date:
@@ -26,7 +27,7 @@ The phone needs a USB cable once to install the app in both cases.
 2. In the same terminal, start the backend. The staff login is `staffdemo` / `demo`.
    Leave this terminal running.
 
-   **USB-C** (only this computer):
+   **USB-C or emulator** (backend only listens on this computer):
 
    ```powershell
    $env:STAFF_AUTH_USERNAME = 'staffdemo'
@@ -64,20 +65,68 @@ The phone needs a USB cable once to install the app in both cases.
    command line can expose them in shell history and process listings; use this only for
    disposable demo credentials.
 
-4. Install the app (needs USB-C in both cases). Enable USB debugging on the Android phone,
-   connect it via USB-C, unlock it and accept the authorization prompt. In the second terminal:
+4. Choose a physical Android phone or an Android emulator.
+
+   **Option A: Android phone over USB**
+
+   Enable USB debugging, connect the phone via USB-C, unlock it and accept the authorization
+   prompt. From the repository root in the second terminal:
 
    ```powershell
    adb devices
+   adb install -r mobil\app\build\app\outputs\flutter-apk\app-debug.apk
+   ```
+
+   `adb devices` must show the phone as `device`. If `adb install -r` fails because the
+   existing app has an incompatible signature, uninstall it first; this deletes its local
+   app data.
+
+   ```powershell
    adb uninstall de.kvb.kvb_status_app
    adb install mobil\app\build\app\outputs\flutter-apk\app-debug.apk
    ```
 
-   `adb devices` must show the phone as `device`. `adb uninstall` deletes the app's local data
-   (saved server address and login); it is needed when the installed app was built on another
-   computer (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`) and fails harmlessly if the app is not installed.
+   **Option B: Android emulator**
 
-5. Connect the app to the backend.
+   Create an Android Virtual Device first, if needed; see
+   [Android emulator setup](CONTRIBUTING.md#on-an-android-emulator). In the second terminal,
+   list the available emulators:
+
+   ```powershell
+   flutter emulators
+   ```
+
+   Start one using its emulator ID (for example, `planb_pixel8pro`):
+
+   ```powershell
+   flutter emulators --launch planb_pixel8pro
+   ```
+
+   Wait for Android to finish booting and leave the emulator window open. List running
+   devices and note the emulator's device ID (for example, `emulator-5554`):
+
+   ```powershell
+   flutter devices
+   ```
+
+   From the repository root, enter the app directory. If the terminal is already in
+   `mobil\app`, skip this command:
+
+   ```powershell
+   cd mobil\app
+   ```
+
+   Run the app, replacing `emulator-5554` with the device ID from `flutter devices`:
+
+   ```powershell
+   flutter run -d emulator-5554 --dart-define=API_BASE_URL=http://10.0.2.2:8080/ --dart-define=MESSAGES_FROM_BACKEND=true
+   ```
+
+   The emulator reaches the backend on the same computer through `10.0.2.2`. In Plan B,
+   check that **Server-Adresse** is `http://10.0.2.2:8080/` and sign in with
+   `praxis_huber`. Neither `--share` nor `adb reverse` is needed.
+
+5. Connect a physical phone to the backend:
 
    **USB-C:** keep the cable connected and forward the phone's port 8080 to the computer:
 
@@ -86,10 +135,11 @@ The phone needs a USB cable once to install the app in both cases.
    adb reverse --list
    ```
 
-   The list must include `tcp:8080 tcp:8080`. Open **Plan B**, enter `http://localhost:8080/`
-   as **Server-Adresse** and sign in with `praxis_huber` / `praxis`. Repeat `adb reverse` after
-   reconnecting the cable. See [USB-C setup](CONTRIBUTING.md#connect-the-app-to-the-backend-over-usb-c)
-   for troubleshooting and device selection.
+   The list must include `tcp:8080 tcp:8080`. Open **Plan B**, enter
+   `http://localhost:8080/` as **Server-Adresse** and sign in with `praxis_huber`. Repeat
+   `adb reverse` after reconnecting the cable. See
+   [USB-C setup](CONTRIBUTING.md#connect-the-app-to-the-backend-over-usb-c) for troubleshooting
+   and device selection.
 
    **WLAN via the computer's mobile hotspot (recommended):** the USB cable can be removed.
 
@@ -98,7 +148,7 @@ The phone needs a USB cable once to install the app in both cases.
       connection from **WLAN** and turn the hotspot on. The computer stays connected to its
       WLAN for internet access.
    2. Connect the phone to the hotspot network shown there (network name and password are on
-      that page or just scan OCR-code shown).
+      that page, or scan the QR code shown there).
    3. Find the computer's hotspot address:
 
       ```powershell
@@ -109,7 +159,7 @@ The phone needs a USB cable once to install the app in both cases.
       *Local Area Connection\**) in the `192.168.137.x` range, usually `192.168.137.1`.
    4. On the phone, open `http://192.168.137.1:8080/operator/` in the browser to check the
       connection. Then open **Plan B**, enter `http://192.168.137.1:8080/` as
-      **Server-Adresse** and sign in with `praxis_huber` / `praxis`.
+      **Server-Adresse** and sign in with `praxis_huber`.
 
    The backend does not need to be restarted when the hotspot is turned on. Turn the hotspot
    off after the demo.
@@ -123,10 +173,10 @@ The phone needs a USB cable once to install the app in both cases.
 
    If the dashboard opens on the computer under its WLAN address but not on the phone, the
    WLAN most likely isolates devices from each other (client isolation, common in venue, event,
-   guest and public networks; `ping <phone-ip>` from the computer gets no reply). Nothing on the
-   computer can change that: use the computer's mobile hotspot or USB-C instead. Otherwise check
-   that the backend was started with `--server.address=0.0.0.0`, that Java is allowed through
-   the firewall, and that no VPN is active on the computer or phone.
+   guest and public networks; `ping <phone-ip>` from the computer gets no reply). Nothing on
+   the computer can change that: use the computer's mobile hotspot or USB-C instead. Otherwise
+   check that the backend was started with `--server.address=0.0.0.0`, that Java is allowed
+   through the firewall, and that no VPN is active on the computer or phone.
 
 After restarting the backend, repeat the account-creation step (step 3). Stop the backend with
 `Ctrl+C`; close its terminal to remove the demo password from that terminal's environment.
