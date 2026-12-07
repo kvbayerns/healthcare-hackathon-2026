@@ -24,6 +24,11 @@ Windows helpers (step-by-step usage in [CONTRIBUTING.md](../CONTRIBUTING.md)):
   command-line passwords can appear in shell history and process listings.
 - `scripts\install-android-app.bat [ip:port]`: replace the app on a connected Android
   device and forward its `localhost:8080` to the backend via `adb reverse`.
+- `scripts\run-demo.bat [--keep]`: one-call emulator demo. Starts the backend in its own window,
+  creates the demo practice login `praxis_huber`, boots the `planb_pixel8pro` emulator
+  and runs the Flutter app on it. Each run restarts a running demo backend and clears the
+  app data for a clean demo; `--keep` reuses both. Uses fixed demo credentials; build first with
+  `scripts\building-all.bat --no-app`.
 - `scripts\check-java.bat`: Java 25+ check used by the other scripts.
 
 For tests and PostgreSQL production setup, see the [backend test guide](../CONTRIBUTING.md#7-run-the-tests)
